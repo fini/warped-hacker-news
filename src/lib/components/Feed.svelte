@@ -94,7 +94,7 @@
 			initialFailed,
 			newAbove,
 			order,
-			matches,
+			insights: matches,
 			mode
 		}),
 		restore: (saved) => {
@@ -106,7 +106,7 @@
 			restored = true;
 			({ stories, ids, first, cursor, feedFailure, initialFailed, newAbove } = saved);
 			order = saved.order;
-			matches = saved.matches ?? {};
+			matches = saved.insights ?? {};
 			mode = saved.mode ?? 'hn';
 		}
 	});
@@ -143,7 +143,7 @@
 			offset: row ? row.getBoundingClientRect().top - header : 0,
 			ids: [...ids],
 			displayPrefix: mode === 'personal' ? displayIds.slice(0, candidateLimit) : undefined,
-			matches: mode === 'personal' ? matches : undefined
+			insights: mode === 'personal' ? matches : undefined
 		};
 	}
 
@@ -200,7 +200,7 @@
 		const saved = $savedStories.stories;
 		if (previous?.displayPrefix?.length) {
 			nextOrder = resumeOrder(batch.ids, previous.displayPrefix);
-			nextMatches = previous.matches ?? {};
+			nextMatches = previous.insights ?? {};
 		} else if (settings.feedback.length || saved.length) {
 			await fill(batch.ids.slice(0, candidateLimit));
 			const ranked = rankStories(batch.ids, [...items.values()], settings, saved);
@@ -671,6 +671,9 @@
 {#snippet storyFeedback(item: Item)}
 	{@const hnRank = ranks.get(item.id) ?? 0}
 	{@const movement = hnRank - (displayRanks.get(item.id) ?? hnRank)}
+	{@const movedUp = movement > 0}
+	{@const record = matches[item.id]}
+	{@const match = movement && record?.startsWith(movedUp ? '+' : '-') ? record.slice(1) : ''}
 	<span
 		class="story-tuning"
 		role="group"
@@ -690,10 +693,7 @@
 			>
 		{/each}
 	</span>
-	{#if movement}
-		{@const movedUp = movement > 0}
-		{@const record = matches[item.id]}
-		{@const match = record?.startsWith(movedUp ? '+' : '-') ? record.slice(1) : ''}
+	{#if match}
 		<details class="story-insight" class:promoted={movedUp}>
 			<summary
 				aria-label={`Why this story moved ${movedUp ? 'up' : 'down'}`}
@@ -707,14 +707,16 @@
 					{Math.abs(movement)}
 					{Math.abs(movement) === 1 ? 'place' : 'places'}.</strong
 				>
-				{#if match}
+				{#if match === 'feedback:more'}
+					You marked this story <b>More like this</b>.
+				{:else if match === 'feedback:less'}
+					You marked this story <b>Less like this</b>.
+				{:else if match === 'bookmark:saved'}
+					You saved this story.
+				{:else}
 					{match.startsWith('host:') ? 'The domain' : 'The title word'}
 					<b>{match.replace(/^host:/, '')}</b>
-					{movedUp ? 'helped raise its score.' : 'helped lower its score.'}
-				{:else}
-					{movedUp
-						? 'Other stories ranked lower after personalization.'
-						: 'Other stories ranked higher after personalization.'}
+					{movedUp ? 'matched a preference.' : 'matched feedback to show fewer stories like this.'}
 				{/if}
 			</p>
 		</details>

@@ -51,12 +51,12 @@ test('For you is opt-in and applies feedback only on refresh; HN order is revers
 	await page.getByRole('button', { name: 'Refresh', exact: true }).click();
 	await expect(rows.first()).toHaveAttribute('id', 'story-1025');
 	await rows.first().getByLabel('Why this story moved up').click();
-	await expect(rows.first().getByText('databases', { exact: true })).toBeVisible();
+	await expect(rows.first().getByText(/You marked this story/)).toBeVisible();
+	const related = page.locator('#story-1026');
+	await related.getByLabel('Why this story moved up').click();
+	await expect(related.getByText('databases', { exact: true })).toBeVisible();
 	const movedDown = page.locator('#story-1000');
-	await movedDown.getByLabel('Why this story moved down').click();
-	await expect(
-		movedDown.getByText('Other stories ranked higher after personalization.')
-	).toBeVisible();
+	await expect(movedDown.getByLabel('Why this story moved down')).toHaveCount(0);
 	await page.getByRole('button', { name: 'More stories' }).click();
 	await expect(rows).toHaveCount(60);
 	const displayed = await rows.evaluateAll((items) => items.map((item) => item.id));

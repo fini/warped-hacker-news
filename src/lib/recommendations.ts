@@ -80,6 +80,7 @@ export function rankStories(ids: number[], items: Item[], profile: Profile, save
 			.slice(0, maxRecords)
 			.map((item) => ({ item, weight: 1 }))
 	];
+	const evidenceById = new Map(evidence.map((entry) => [entry.item.id, entry]));
 	for (const { item, weight } of evidence) {
 		for (const key of features(item)) weights.set(key, (weights.get(key) ?? 0) + weight);
 	}
@@ -98,7 +99,16 @@ export function rankStories(ids: number[], items: Item[], profile: Profile, save
 			if (weight > (weights.get(positive) ?? 0)) positive = key;
 			if (weight < (weights.get(negative) ?? 0)) negative = key;
 		}
-		return { id, index, affinity: affinity / Math.max(1, keys.size), positive, negative };
+		const own = evidenceById.get(id);
+		const ownWeight = own && [...features(own.item)].some((key) => keys.has(key)) ? own.weight : 0;
+		return {
+			id,
+			index,
+			affinity: affinity / Math.max(1, keys.size),
+			positive,
+			negative,
+			ownWeight
+		};
 	});
 	const low = Math.min(...scored.map(({ affinity }) => affinity));
 	const high = Math.max(...scored.map(({ affinity }) => affinity));
@@ -109,8 +119,19 @@ export function rankStories(ids: number[], items: Item[], profile: Profile, save
 	const ordered = scored.sort((a, b) => score(b) - score(a) || a.index - b.index);
 	for (const [position, entry] of ordered.entries()) {
 		const movement = entry.index - position;
-		if (movement > 0 && entry.affinity > 0) matches[entry.id] = `+${entry.positive.slice(0, 256)}`;
-		if (movement < 0 && entry.affinity < 0) matches[entry.id] = `-${entry.negative.slice(0, 256)}`;
+		if (movement > 0 && entry.affinity > 0) {
+			const match =
+				entry.ownWeight === 2
+					? 'feedback:more'
+					: entry.ownWeight === 1
+						? 'bookmark:saved'
+						: entry.positive;
+			matches[entry.id] = `+${match.slice(0, 256)}`;
+		}
+		if (movement < 0 && entry.affinity < 0) {
+			const match = entry.ownWeight < 0 ? 'feedback:less' : entry.negative;
+			matches[entry.id] = `-${match.slice(0, 256)}`;
+		}
 	}
 	return { ids: [...ordered.map(({ id }) => id), ...ids.slice(candidateLimit)], matches };
 }

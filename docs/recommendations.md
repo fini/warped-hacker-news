@@ -48,10 +48,9 @@ checks passed. Record production enablement separately from deployment.
   cards. Preserve the selected order in history snapshots, use HN item IDs for
   resume, and compute **New stories above** from upstream ranks. Stage foreground
   changes while a reader is mid-feed.
-- A lit bulb marks a story that moved up, and an unlit bulb marks a story that
-  moved down. Open it to compare the two ranks and see the strongest matching
-  title word or domain that contributed in that direction. When the move comes
-  from other stories shifting, explain that instead.
+- Show a lit or unlit bulb only when there is a direct reason for the story
+  moving up or down. Credit votes and bookmarks on the story first, then show
+  the strongest matching title word or domain. Leave incidental shifts alone.
 
 ### Implementation checklist
 
@@ -85,6 +84,9 @@ feedback. Physical iPhone verification is pending.
 
 ## Phase 2 — Shared embeddings and metadata
 
+- Evaluate early recommendations with about ten positive and negative actions.
+  Compare the lexical baseline and embeddings on held-out, unrated public
+  stories, including relevant titles that share no words with the feedback.
 - Use a scheduled ingestion Worker with no public ingest route. Read the
   canonical HN Top IDs and process only missing or stale items. Start at most
   five story jobs per five-minute tick and 100 jobs per UTC day. Measure

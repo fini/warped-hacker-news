@@ -11,7 +11,7 @@ export interface ReadingPosition {
 	offset: number;
 	ids: number[];
 	displayPrefix?: number[];
-	matches?: Record<number, string>;
+	insights?: Record<number, string>;
 }
 
 export function recentPosition(): ReadingPosition | null {
@@ -33,7 +33,7 @@ export function recentPosition(): ReadingPosition | null {
 				new Set(prefix).size !== prefix.length)
 		)
 			return null;
-		const matches = value.matches;
+		const matches = value.insights;
 		const validated =
 			prefix && matches && typeof matches === 'object'
 				? Object.fromEntries(
@@ -43,7 +43,7 @@ export function recentPosition(): ReadingPosition | null {
 						})
 					)
 				: undefined;
-		return { ...value, matches: validated };
+		return { ...value, insights: validated };
 	} catch {
 		return null;
 	}
