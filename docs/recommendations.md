@@ -35,7 +35,9 @@ checks passed. Record production enablement separately from deployment.
   hostname baseline. Fold repeated actions into one per-story record so retries
   or rapid taps cannot stack the score. Read Saved as a source of truth so
   removing a bookmark removes its signal. Do not use passive impressions in
-  the pilot. Cap history at 1,000 stories and the serialized profile at
+  the pilot. A thumbs-up and a bookmark on the same story both contribute.
+  A thumbs-down takes precedence over a bookmark.
+  Cap history at 1,000 stories and the serialized profile at
   200,000 characters. Reset clears recommendation data without deleting Saved
   stories. Corrupt or unavailable storage falls back to HN order.
 - Keep original HN IDs separate from the displayed order. With evidence, blend
@@ -51,7 +53,7 @@ checks passed. Record production enablement separately from deployment.
 - Show a lit or unlit bulb only when there is a direct reason for the story
   moving up or down. Credit votes and bookmarks on the story first, then show
   the strongest matching title word or domain. Leave incidental shifts alone.
-  If the story is both saved and rated, mention both and credit the vote.
+  When both positive signals contributed, credit both in the explanation.
   Keep the bulb in the metadata row and show its explanation below it.
 
 ### Implementation checklist

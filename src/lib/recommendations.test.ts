@@ -35,6 +35,15 @@ describe('local ranking', () => {
 		expect(rankStories(ids, stories, undone, []).ids).toBe(ids);
 	});
 
+	it('combines explicit approval and a bookmark as two positive signals', () => {
+		const target = stories[15];
+		const bothLiked = recordVote(recordVote(newProfile(), stories[0], 'more'), target, 'more');
+		expect(rankStories(ids, stories, bothLiked, []).ids).toEqual(ids);
+		const ranked = rankStories(ids, stories, bothLiked, [target]);
+		expect(ranked.ids[0]).toBe(target.id);
+		expect(ranked.matches[target.id]).toBe('+feedback:more-and-saved');
+	});
+
 	it('keeps the relative order of surviving stories when resuming', () => {
 		expect(resumeOrder([6, 1, 3, 4, 5], [4, 2, 3, 1, 5])).toEqual([6, 4, 3, 1, 5]);
 	});

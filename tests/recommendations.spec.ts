@@ -71,7 +71,7 @@ test('For you is opt-in and applies feedback only on refresh; HN order is revers
 		await expect(bulb).toHaveAttribute('aria-expanded', 'true');
 		await expect(rows.first().getByText(/You marked this story/)).toBeVisible();
 		await expect(
-			rows.first().getByText(/You also saved it. Your vote takes priority./)
+			rows.first().getByText(/and saved it. Both counted toward its ranking./)
 		).toBeVisible();
 		expect(await bulbOffset()).toEqual(closedOffset);
 		await bulb.click();

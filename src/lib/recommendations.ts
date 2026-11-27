@@ -72,15 +72,13 @@ function features(story: Story) {
 export function rankStories(ids: number[], items: Item[], profile: Profile, saved: Story[]) {
 	const matches: Record<number, string> = {};
 	const weights = new Map<string, number>();
-	const explicit = new Set(profile.feedback.map(({ id }) => id));
+	const votes = new Map(profile.feedback.map((item) => [item.id, item]));
+	const bookmarks = saved.filter(({ id }) => votes.get(id)?.vote !== 'less').slice(0, maxRecords);
+	const bookmarksById = new Map(bookmarks.map((item) => [item.id, item]));
 	const evidence = [
 		...profile.feedback.map((item) => ({ item, weight: item.vote === 'more' ? 2 : -2 })),
-		...saved
-			.filter(({ id }) => !explicit.has(id))
-			.slice(0, maxRecords)
-			.map((item) => ({ item, weight: 1 }))
+		...bookmarks.map((item) => ({ item, weight: 1 }))
 	];
-	const evidenceById = new Map(evidence.map((entry) => [entry.item.id, entry]));
 	for (const { item, weight } of evidence) {
 		for (const key of features(item)) weights.set(key, (weights.get(key) ?? 0) + weight);
 	}
@@ -99,15 +97,17 @@ export function rankStories(ids: number[], items: Item[], profile: Profile, save
 			if (weight > (weights.get(positive) ?? 0)) positive = key;
 			if (weight < (weights.get(negative) ?? 0)) negative = key;
 		}
-		const own = evidenceById.get(id);
-		const ownWeight = own && [...features(own.item)].some((key) => keys.has(key)) ? own.weight : 0;
+		const matching = (signal: Story | undefined) =>
+			signal && [...features(signal)].some((key) => keys.has(key));
+		const vote = votes.get(id);
 		return {
 			id,
 			index,
 			affinity: affinity / Math.max(1, keys.size),
 			positive,
 			negative,
-			ownWeight
+			vote: matching(vote) ? vote?.vote : undefined,
+			bookmarked: matching(bookmarksById.get(id))
 		};
 	});
 	const low = Math.min(...scored.map(({ affinity }) => affinity));
@@ -121,15 +121,17 @@ export function rankStories(ids: number[], items: Item[], profile: Profile, save
 		const movement = entry.index - position;
 		if (movement > 0 && entry.affinity > 0) {
 			const match =
-				entry.ownWeight === 2
-					? 'feedback:more'
-					: entry.ownWeight === 1
+				entry.vote === 'more'
+					? entry.bookmarked
+						? 'feedback:more-and-saved'
+						: 'feedback:more'
+					: entry.bookmarked
 						? 'bookmark:saved'
 						: entry.positive;
 			matches[entry.id] = `+${match.slice(0, 256)}`;
 		}
 		if (movement < 0 && entry.affinity < 0) {
-			const match = entry.ownWeight < 0 ? 'feedback:less' : entry.negative;
+			const match = entry.vote === 'less' ? 'feedback:less' : entry.negative;
 			matches[entry.id] = `-${match.slice(0, 256)}`;
 		}
 	}

@@ -67,11 +67,14 @@
 				<strong
 					>Moved {movedUp ? 'up' : 'down'} {places} {places === 1 ? 'place' : 'places'}.</strong
 				>
-				{#if match === 'feedback:more' || match === 'feedback:less'}
+				{#if match === 'feedback:more-and-saved'}
+					You marked this story <b>More like this</b> and saved it. Both counted toward its ranking.
+				{:else if match === 'feedback:more' || match === 'feedback:less'}
 					You marked this story <b
 						>{match === 'feedback:more' ? 'More like this' : 'Less like this'}</b
 					>.
-					{#if insight.saved}You also saved it. Your vote takes priority.{/if}
+					{#if match === 'feedback:less' && insight.saved}You also saved it. Your vote takes
+						priority.{/if}
 				{:else if match === 'bookmark:saved'}
 					You saved this story.
 				{:else}
