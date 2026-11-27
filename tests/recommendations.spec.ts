@@ -47,6 +47,10 @@ test('For you is opt-in and applies feedback only on refresh; HN order is revers
 	await expect(vote).toHaveAttribute('aria-pressed', 'false');
 	await vote.click();
 	await expect(rows.first()).toHaveAttribute('id', 'story-1000');
+	await page
+		.locator('#story-1025')
+		.getByRole('button', { name: /Save for later/ })
+		.click();
 	await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
 	await page.getByRole('button', { name: 'Refresh', exact: true }).click();
 	await expect(rows.first()).toHaveAttribute('id', 'story-1025');
@@ -66,6 +70,9 @@ test('For you is opt-in and applies feedback only on refresh; HN order is revers
 		await bulb.click();
 		await expect(bulb).toHaveAttribute('aria-expanded', 'true');
 		await expect(rows.first().getByText(/You marked this story/)).toBeVisible();
+		await expect(
+			rows.first().getByText(/You also saved it. Your vote takes priority./)
+		).toBeVisible();
 		expect(await bulbOffset()).toEqual(closedOffset);
 		await bulb.click();
 		await expect(rows.first().getByText(/You marked this story/)).toBeHidden();

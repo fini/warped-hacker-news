@@ -60,6 +60,7 @@
 	let initialized = false;
 	let tuningMessage = $state('');
 	const votes = $derived(new Map(profile?.feedback.map(({ id, vote }) => [id, vote])));
+	const savedIds = $derived(new Set($savedStories.stories.map(({ id }) => id)));
 	let first = $state(untrack(() => data.start));
 	let cursor = $state(untrack(() => data.end));
 	let feedFailure = $state(untrack(() => data.failure));
@@ -245,7 +246,7 @@
 		const movement = hnRank - (displayRanks.get(id) ?? hnRank);
 		const record = matches[id];
 		if (movement && record?.startsWith(movement > 0 ? '+' : '-'))
-			return { movement, match: record.slice(1) };
+			return { movement, match: record.slice(1), saved: savedIds.has(id) };
 	}
 
 	async function refresh(

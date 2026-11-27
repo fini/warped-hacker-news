@@ -51,6 +51,7 @@ checks passed. Record production enablement separately from deployment.
 - Show a lit or unlit bulb only when there is a direct reason for the story
   moving up or down. Credit votes and bookmarks on the story first, then show
   the strongest matching title word or domain. Leave incidental shifts alone.
+  If the story is both saved and rated, mention both and credit the vote.
   Keep the bulb in the metadata row and show its explanation below it.
 
 ### Implementation checklist
