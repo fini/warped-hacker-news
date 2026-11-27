@@ -5,6 +5,7 @@
 	let {
 		id,
 		preference,
+		showNeutral = false,
 		weight,
 		signalMax,
 		disabled,
@@ -12,6 +13,7 @@
 	}: {
 		id: string;
 		preference?: TopicPreference;
+		showNeutral?: boolean;
 		weight?: number;
 		signalMax?: number;
 		disabled: boolean;
@@ -52,9 +54,7 @@
 		<span id={scoreId} hidden>Learned score {signal || 'zero'}</span>
 	{/if}
 	<span class="topic-indicator" aria-hidden="true">
-		{#if preference}<Icon
-				name={preference === 'follow' ? 'thumb-up' : 'thumb-down'}
-				size={14}
-			/>{/if}
+		{#if preference}<Icon name={preference === 'follow' ? 'thumb-up' : 'thumb-down'} size={14} />
+		{:else if showNeutral}<Icon name="minus" size={14} />{/if}
 	</span>
 </button>

@@ -803,9 +803,6 @@ h2,
 .feed-insights-body .recommendation-reset {
 	justify-self: start;
 }
-.topic-editor {
-	margin-top: var(--space-3);
-}
 .topic-choices,
 .story-topics {
 	display: flex;
@@ -846,6 +843,19 @@ h2,
 }
 .topic-control:hover:not(:disabled) {
 	background: var(--bg);
+}
+.topic-choices .topic-control {
+	min-width: 0;
+	max-width: 100%;
+	white-space: nowrap;
+}
+.topic-choices .topic-control > span:first-child {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+.topic-choices .topic-control:not([data-interest]) .topic-indicator {
+	color: var(--muted);
 }
 .topic-signals {
 	display: grid;

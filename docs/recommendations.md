@@ -141,6 +141,8 @@ feedback. Physical iPhone verification is pending.
 - The topic panel shows six signals by default, sorted by the magnitude of
   their learned scores. A signed meter shows the direction and strength of
   each signal. Thumb icons show manual preferences, and the list can expand.
+- Choose topics uses single-line buttons with a dash for neutral and thumbs for
+  follow or mute. Topic positions stay fixed while the picker is open.
 - Story rows show up to two topic labels on one line, prioritizing specific
   tags. The extra-topic control reveals the remaining labels.
 - The production reader and private scheduler were verified on 2026-11-27.

@@ -21,6 +21,7 @@
 			| 'bookmark'
 			| 'bookmark-filled'
 			| 'refresh'
+			| 'minus'
 			| 'thumb-up'
 			| 'thumb-down'
 			| 'bulb'
@@ -37,6 +38,7 @@
 		bookmark,
 		'bookmark-filled': bookmark,
 		refresh: 'M20 7v5h-5M20 12a8 8 0 1 0-2 5.3',
+		minus: 'M6 12h12',
 		'thumb-up': thumb,
 		'thumb-down': thumb,
 		bulb,

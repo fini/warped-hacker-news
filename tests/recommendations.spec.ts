@@ -195,6 +195,27 @@ test('topic labels connect different headlines and readers can edit their topic 
 	await expect(page.getByText('2 / 100', { exact: true })).toBeVisible();
 	await page.getByText('Choose topics', { exact: true }).click();
 	const picker = page.getByRole('group', { name: 'Choose topics' });
+	const pickerButtons = picker.getByRole('button');
+	const pickerLayout = () =>
+		pickerButtons.evaluateAll((buttons) =>
+			buttons.map((button) => {
+				const { x, y, width, height } = button.getBoundingClientRect();
+				const container = button.parentElement!.getBoundingClientRect();
+				return [x - container.x, y - container.y, width, height];
+			})
+		);
+	await expect(picker.getByRole('button', { name: 'EU policy: Neutral' })).toBeVisible();
+	const initialLayout = await pickerLayout();
+	expect(new Set(initialLayout.map(([, , , height]) => height)).size).toBe(1);
+	for (const state of ['Neutral', 'Following', 'Muted']) {
+		const topic = picker.getByRole('button', { name: `EU policy: ${state}` });
+		await expect(topic.locator('svg')).toBeVisible();
+		await expect(topic).toHaveCSS('white-space', 'nowrap');
+		expect(await pickerLayout()).toEqual(initialLayout);
+		await topic.click();
+	}
+	await expect(picker.getByRole('button', { name: 'EU policy: Neutral' })).toBeVisible();
+	expect(await pickerLayout()).toEqual(initialLayout);
 	await picker.getByRole('button', { name: 'Databases: Muted' }).click();
 	await expect(picker.getByRole('button', { name: 'Databases: Neutral' })).toBeVisible();
 	await expect(cloud.getByRole('button', { name: 'Databases: Neutral' })).toBeVisible();

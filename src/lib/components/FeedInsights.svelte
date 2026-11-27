@@ -39,6 +39,7 @@
 
 	let confirm: HTMLDialogElement;
 	let showAllSignals = $state(false);
+	let topicChoices = $state<string[]>([]);
 	const signalLimit = 6;
 	const cloud = $derived(
 		[...new Set([...Object.keys(preferences), ...weights.keys()])]
@@ -51,7 +52,6 @@
 	);
 	const visibleSignals = $derived(showAllSignals ? cloud : cloud.slice(0, signalLimit));
 	const strongestSignal = $derived(Math.max(1, Math.abs(weights.get(cloud[0]) ?? 0)));
-	const editor = $derived([...new Set([...broadTopicIds, ...cloud, ...availableTopics])]);
 	const cost = $derived(
 		pilot ? ((pilot.inputTokens * pilot.pricePerMillion) / 1_000_000).toFixed(4) : ''
 	);
@@ -60,6 +60,29 @@
 <details class="feed-insights">
 	<summary>Feed insights</summary>
 	<div class="feed-insights-body">
+		<details
+			ontoggle={(event) => {
+				if (event.currentTarget.open) {
+					const specificTopics = [...new Set([...cloud, ...availableTopics])]
+						.filter((id) => id.includes('/'))
+						.sort((a, b) => topicLabel(a).localeCompare(topicLabel(b)) || a.localeCompare(b));
+					topicChoices = [...broadTopicIds, ...specificTopics];
+				}
+			}}
+		>
+			<summary>Choose topics</summary>
+			<div class="topic-choices" role="group" aria-label="Choose topics">
+				{#each topicChoices as id (id)}
+					<TopicControl
+						{id}
+						preference={preferences[id]}
+						showNeutral
+						disabled={busy}
+						onCycle={onTopicCycle}
+					/>
+				{/each}
+			</div>
+		</details>
 		<section aria-labelledby="personal-topics-title">
 			<h3 id="personal-topics-title">Your topic signals</h3>
 			{#if cloud.length}
@@ -92,19 +115,6 @@
 			{:else}
 				<p>Follow a topic or give feedback on a tagged story to start seeing signals here.</p>
 			{/if}
-			<details class="topic-editor">
-				<summary>Choose topics</summary>
-				<div class="topic-choices" role="group" aria-label="Choose topics">
-					{#each editor as id (id)}
-						<TopicControl
-							{id}
-							preference={preferences[id]}
-							disabled={busy}
-							onCycle={onTopicCycle}
-						/>
-					{/each}
-				</div>
-			</details>
 		</section>
 		<section aria-labelledby="ranking-stats-title">
 			<h3 id="ranking-stats-title">Ranking activity</h3>
