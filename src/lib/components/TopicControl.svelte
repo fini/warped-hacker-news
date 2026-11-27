@@ -55,6 +55,6 @@
 	{/if}
 	<span class="topic-indicator" aria-hidden="true">
 		{#if preference}<Icon name={preference === 'follow' ? 'thumb-up' : 'thumb-down'} size={14} />
-		{:else if showNeutral}<Icon name="minus" size={14} />{/if}
+		{:else if showNeutral}<Icon name="circle" size={14} />{/if}
 	</span>
 </button>
