@@ -9,12 +9,12 @@ import {
 	type TopicCatalog
 } from '#lib/story-topics';
 
-const headers = { 'Cache-Control': 'public, max-age=120, s-maxage=300' };
-
 export const GET: import('./$types').RequestHandler = async ({ url }) => {
 	const db = env.STORY_TOPICS;
 	if (!STORY_TOPICS_ENABLED || !db) return json({ unavailable: true }, { status: 503 });
-	const key = new Request(new URL(url.pathname, url.origin));
+	const cacheUrl = new URL(url.pathname, url.origin);
+	cacheUrl.searchParams.set('catalog', '2');
+	const key = new Request(cacheUrl);
 	const cache = (globalThis.caches as (CacheStorage & { default?: Cache }) | undefined)?.default;
 	try {
 		const cached = await cache?.match(key);
@@ -47,7 +47,10 @@ export const GET: import('./$types').RequestHandler = async ({ url }) => {
 				pricePerMillion: jevPricePerMillion
 			}
 		};
-		const response = json(payload, { headers });
+		const maxAge = payload.pilot.attempted < 100 ? 30 : 300;
+		const response = json(payload, {
+			headers: { 'Cache-Control': `public, max-age=${maxAge}, s-maxage=${maxAge}` }
+		});
 		try {
 			await cache?.put(key, response.clone());
 		} catch {

@@ -45,7 +45,7 @@ export async function labelStory(
 			method: 'POST',
 			headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
 			body: JSON.stringify({ model: jevModel, state, questions }),
-			redirect: 'error',
+			redirect: 'manual',
 			signal: AbortSignal.timeout(10_000)
 		});
 		if (!response.ok) throw new JevError(response.status);

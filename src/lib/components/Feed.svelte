@@ -243,7 +243,8 @@
 	}
 
 	function loadTopics(): Promise<StoryTopics> {
-		if (!data.topicsEnabled || Date.now() - topicsLoadedAt < 120_000)
+		const ttl = (catalog?.pilot.attempted ?? 0) < 100 ? 30_000 : 120_000;
+		if (!data.topicsEnabled || Date.now() - topicsLoadedAt < ttl)
 			return Promise.resolve(publicTopics);
 		if (topicRequest) return topicRequest;
 		topicStatus = 'loading';

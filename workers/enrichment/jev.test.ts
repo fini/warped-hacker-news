@@ -7,6 +7,7 @@ it('labels using only public metadata and asks for subtags of matching topics', 
 	const requests: string[][] = [];
 	const fetcher: typeof fetch = async (url, options) => {
 		expect(url).toBe('https://api.typesafe.ai/v1/systemone');
+		expect(options?.redirect).toBe('manual');
 		expect(new Headers(options?.headers).get('Authorization')).toBe('Bearer fixture-key');
 		const payload = JSON.parse(String(options?.body));
 		expect(payload.state).toEqual(state);
