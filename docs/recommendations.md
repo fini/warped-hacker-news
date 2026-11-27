@@ -1,8 +1,7 @@
 # Warped HN recommendation roadmap
 
-**Status on 2026-11-27:** Phase 1 is implemented and verified locally. The
-enrichment Worker holds the Jev secret and is dormant. Baseline revision:
-`8dd01a2`.
+**Status on 2026-11-27:** Phase 1 is live on Top as an opt-in. The enrichment
+Worker holds the Jev secret and is dormant. Baseline revision: `8dd01a2`.
 
 Personalized sorting will be an opt-in mode on Top. It can move stories within
 the first 100 Hacker News positions and keeps every story available. Hacker News
@@ -193,6 +192,12 @@ feedback. Physical iPhone verification is pending.
   add its implementation and deployment config to the repository.
 - **2026-11-27:** approved the production release of Phase 1 on Top. The
   opt-in choice keeps HN order as the default and feedback on the device.
+- **2026-11-27:** the push to `main` triggered successful Cloudflare Workers
+  build `c7eb6962-c9e1-40b8-b00b-26758044d637`. The production Worker reported
+  revision `40df6d80`. A live mobile Chromium smoke test passed for HN order,
+  opting into For you, recording feedback, and refreshing.
+  [Production](https://warped-hacker-news.fini-alring.workers.dev/) ·
+  [Release commit](https://github.com/fini/warped-hacker-news/commit/40df6d805c13728bd7acf8a2a2012cd9e2e46441)
 - **2026-11-27:** paid Jev activation is pending a specific budget. Use fixtures
   and the local baseline in the meantime. TypeSafe publishes context limits
   and organization-specific rate limits. Use the pilot to measure the actual

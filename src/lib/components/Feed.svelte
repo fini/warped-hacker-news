@@ -225,7 +225,7 @@
 	function changeStrength(strength: Strength) {
 		editProfile(
 			(current) => ({ ...current, strength }),
-			'Ranking strength saved for your next refresh.'
+			'Strength saved. Refresh to apply it to your existing feedback and Saved stories.'
 		);
 	}
 
@@ -574,7 +574,10 @@
 			{#if profile && mode === 'personal'}
 				<details class="recommendation-tuning">
 					<summary>Tune your feed</summary>
-					<p>Saved stories and your feedback tune the next refresh on this device.</p>
+					<p>
+						Light stays closer to HN order. Strong gives your preferences more weight. The next
+						refresh applies your choice to all your existing feedback and Saved stories.
+					</p>
 					<div class="recommendation-options" role="group" aria-label="Ranking strength">
 						{#each ['light', 'strong'] as const as strength (strength)}
 							<button
