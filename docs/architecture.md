@@ -34,6 +34,14 @@ partial failures with deduplication. The endpoint accepts at most 30 unique,
 positive safe-integer IDs. SvelteKit navigation snapshots restore the loaded
 list when returning from a discussion or profile; a fresh visit refreshes ranks.
 
+When `RECOMMENDATIONS_ENABLED` is true, Top offers an opt-in **For you** mode.
+The browser combines explicit feedback and Saved stories to rerank the first
+100 positions, reusing loaded stories and fetching missing ones in bounded
+batches. Original HN rank drives story numbering and **New stories above**.
+Display order drives append and resume, and is held steady while reading.
+Feedback and ranking preferences are stored on the device. Requests carry
+public story IDs. The [roadmap](recommendations.md) tracks later enrichment.
+
 ## Presentation
 
 src/styles/tokens.css defines the usable baseline, base.css defines shared

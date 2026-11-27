@@ -10,6 +10,7 @@ export interface ReadingPosition {
 	anchors: number[];
 	offset: number;
 	ids: number[];
+	displayPrefix?: number[];
 }
 
 export function recentPosition(): ReadingPosition | null {
@@ -22,6 +23,15 @@ export function recentPosition(): ReadingPosition | null {
 		if (!Array.isArray(value.anchors) || value.anchors.length > 21 || !value.anchors.every(validId))
 			return null;
 		if (!Array.isArray(value.ids) || !value.ids.every(validId)) return null;
+		const prefix = value.displayPrefix;
+		if (
+			prefix !== undefined &&
+			(!Array.isArray(prefix) ||
+				prefix.length > 100 ||
+				!prefix.every(validId) ||
+				new Set(prefix).size !== prefix.length)
+		)
+			return null;
 		return value;
 	} catch {
 		return null;

@@ -23,6 +23,10 @@ npm run build
 npm run preview
 ```
 
+The production Worker configuration makes **For you** available on Top.
+Readers start in HN order and can opt in. To test with the feature unavailable,
+run `npm run preview -- --var RECOMMENDATIONS_ENABLED:false`.
+
 ## Verify
 
 ```sh
@@ -87,8 +91,9 @@ so the next deployment does not restore the bug. There is no application databas
 
 ## Themes and project guidance
 
-See [architecture](docs/architecture.md), [milestones](docs/milestones.md), and
-[agent conventions](AGENTS.md). The theme architecture, LCARS palette and Matrix
+See [architecture](docs/architecture.md), [milestones](docs/milestones.md), the
+[recommendation roadmap](docs/recommendations.md), and [agent conventions](AGENTS.md).
+The theme architecture, LCARS palette and Matrix
 visual language were adapted from `fini/warpz-playlists`; the Matrix workbench in
 `fini/warped-sys1-lab` provided an additional reference. No runtime dependency on
 those projects is introduced.

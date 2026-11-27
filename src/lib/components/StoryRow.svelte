@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { age, domain, safeUrl, type Item } from '#lib/hn';
+	import type { Snippet } from 'svelte';
 	import Icon from './Icon.svelte';
 	import SaveStory from './SaveStory.svelte';
-	let { item, rank }: { item: Item; rank: number } = $props();
+	let { item, rank, feedback }: { item: Item; rank: number; feedback?: Snippet<[Item]> } = $props();
 	const source = $derived(domain(item.url));
 	const commentCount = $derived(item.descendants ?? 0);
 	const commentLabel = $derived(`${commentCount} comments on ${item.title ?? 'Untitled'}`);
@@ -30,6 +31,7 @@
 				<span class="compact-meta">{source}</span>
 			{/if}
 			<SaveStory {item} />
+			{@render feedback?.(item)}
 		</div>
 	</div>
 	<a class="comment-count" href={`/item/${item.id}`} aria-label={commentLabel}

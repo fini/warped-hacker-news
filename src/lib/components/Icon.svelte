@@ -21,6 +21,8 @@
 			| 'bookmark'
 			| 'bookmark-filled'
 			| 'refresh'
+			| 'plus'
+			| 'minus'
 			| 'ellipsis';
 		size?: number;
 	} = $props();
@@ -30,6 +32,8 @@
 		bookmark,
 		'bookmark-filled': bookmark,
 		refresh: 'M20 7v5h-5M20 12a8 8 0 1 0-2 5.3',
+		plus: 'M5 12h14m-7-7v14',
+		minus: 'M5 12h14',
 		city: 'M3 21V9h5v12M8 21V3h8v18M16 21V12h5v9M11 7h2M11 11h2M11 15h2M2 21h20',
 		check: 'm5 12 4 4L19 6',
 		moon: 'M20.5 13A8.5 8.5 0 0 1 11 3.5 8.5 8.5 0 1 0 20.5 13Z',

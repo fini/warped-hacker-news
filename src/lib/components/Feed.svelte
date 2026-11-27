@@ -1,10 +1,23 @@
 <script lang="ts">
 	import { siteTitle } from '#lib/branding';
 	import { trackAnalytics } from '#lib/analytics';
-	import { page } from '$app/state';
+	import { navigating, page } from '$app/state';
 	import { beforeNavigate, replaceState, snapshot } from '$app/navigation';
 	import { onMount, untrack, tick } from 'svelte';
 	import type { Feed, Item } from '#lib/hn';
+	import { savedStories } from '#lib/saved';
+	import {
+		candidateLimit,
+		rankStories,
+		readProfile,
+		recordVote,
+		resumeOrder,
+		writeProfile,
+		type FeedMode,
+		type Profile,
+		type Strength,
+		type Vote
+	} from '#lib/recommendations';
 	import {
 		feedPath,
 		recentPosition,
@@ -30,11 +43,20 @@
 			feed: { id: Feed; name: string; description: string };
 			page: number;
 			failure: string;
+			recommendationsEnabled?: boolean;
 		};
 	} = $props();
 
 	let stories = $state<Item[]>(untrack(() => data.items));
 	let ids = $state<number[]>(untrack(() => data.ids));
+	let order = $state<number[] | undefined>();
+	const displayIds = $derived(order ?? ids);
+	let profile = $state<Profile>();
+	let mode = $state<FeedMode>('hn');
+	let restored = false;
+	let initialized = false;
+	let tuningMessage = $state('');
+	const votes = $derived(new Map(profile?.feedback.map(({ id, vote }) => [id, vote])));
 	let first = $state(untrack(() => data.start));
 	let cursor = $state(untrack(() => data.end));
 	let feedFailure = $state(untrack(() => data.failure));
@@ -60,9 +82,27 @@
 
 	snapshot({
 		id: untrack(() => `feed-${data.feed.id}-${data.page}`),
-		capture: () => ({ stories, ids, first, cursor, feedFailure, initialFailed, newAbove }),
+		capture: () => ({
+			stories,
+			ids,
+			first,
+			cursor,
+			feedFailure,
+			initialFailed,
+			newAbove,
+			order,
+			mode
+		}),
 		restore: (saved) => {
+			if (
+				saved.mode === 'personal' &&
+				(!data.recommendationsEnabled || (active && !profile) || profile?.mode === 'hn')
+			)
+				return;
+			restored = true;
 			({ stories, ids, first, cursor, feedFailure, initialFailed, newAbove } = saved);
+			order = saved.order;
+			mode = saved.mode ?? 'hn';
 		}
 	});
 
@@ -96,7 +136,8 @@
 			at: Date.now(),
 			anchors,
 			offset: row ? row.getBoundingClientRect().top - header : 0,
-			ids: [...ids]
+			ids: [...ids],
+			displayPrefix: mode === 'personal' ? displayIds.slice(0, candidateLimit) : undefined
 		};
 	}
 
@@ -129,10 +170,74 @@
 		return (await response.json()) as Batch;
 	}
 
-	async function refresh(position?: ReadingPosition, jump = false, launch = false) {
+	async function fetchStories(ids: number[]) {
+		const response = await fetch(`/api/stories?ids=${ids.join(',')}`, requestOptions());
+		if (!response.ok) throw new Error('unavailable');
+		return (await response.json()) as { items: Item[]; failed: number };
+	}
+
+	async function personalize(batch: Batch, settings: Profile, previous?: number[]) {
+		const items = new Map(batch.items.map((item) => [item.id, item]));
+		const checked = new Set(batch.ids.slice(batch.start, batch.end));
+		async function fill(targets: number[]) {
+			const missing = targets.filter((id) => !checked.has(id));
+			for (let start = 0; start < missing.length; start += 30) {
+				const chunk = missing.slice(start, start + 30);
+				const result = await fetchStories(chunk);
+				if (result.failed) throw new Error('incomplete');
+				for (const id of chunk) checked.add(id);
+				for (const item of result.items) items.set(item.id, item);
+			}
+		}
+		let nextOrder = batch.ids;
+		const saved = $savedStories.stories;
+		if (previous?.length) nextOrder = resumeOrder(batch.ids, previous);
+		else if (settings.feedback.length || saved.length) {
+			await fill(batch.ids.slice(0, candidateLimit));
+			nextOrder = rankStories(batch.ids, [...items.values()], settings, saved);
+		}
+		const anchorIndex = batch.anchorId ? nextOrder.indexOf(batch.anchorId) : -1;
+		const start = anchorIndex < 0 ? batch.start : Math.max(0, anchorIndex - 10);
+		const end = Math.min(start + 30, nextOrder.length);
+		const visible = nextOrder.slice(start, end);
+		await fill(visible);
+		return { order: nextOrder, start, end, items: visible.flatMap((id) => items.get(id) ?? []) };
+	}
+
+	function editProfile(edit: (current: Profile) => Profile, success: string) {
+		try {
+			profile = writeProfile(edit(readProfile()));
+			tuningMessage = success;
+		} catch {
+			tuningMessage = 'Couldn’t save your preference on this device.';
+		}
+	}
+
+	function voteOn(item: Item, vote: Vote) {
+		editProfile(
+			(current) => recordVote(current, item, vote),
+			votes.get(item.id) === vote
+				? 'Feedback removed. The order updates on your next refresh.'
+				: 'Feedback saved. The order updates on your next refresh.'
+		);
+	}
+
+	function changeStrength(strength: Strength) {
+		editProfile(
+			(current) => ({ ...current, strength }),
+			'Ranking strength saved for your next refresh.'
+		);
+	}
+
+	async function refresh(
+		position?: ReadingPosition,
+		jump = false,
+		launch = false,
+		options: { mode?: FeedMode; initial?: boolean; foreground?: boolean } = {}
+	) {
 		if (pending) return;
 		pending = 'refresh';
-		retryRefresh = () => refresh(position, jump, launch);
+		retryRefresh = () => refresh(position, jump, launch, options);
 		failedAction = '';
 		failure = '';
 		message = '';
@@ -140,15 +245,15 @@
 		try {
 			const anchors = position?.anchors ?? [];
 			const pageNumber = jump || launch || anchors.length ? 1 : data.page;
-			let batch = await fetchFeed(anchors, pageNumber);
+			let batch: Batch = options.initial ? data : await fetchFeed(anchors, pageNumber);
 			if (anchors.length && !batch.anchorId && batch.start > 0 && !batch.failed)
 				batch = await fetchFeed([], 1);
 			if (batch.failed) throw new Error('incomplete');
-			if (!active) return;
+			if (!active || (options.initial && restored)) return;
 			const previousIds = new Set(position?.ids ?? ids);
 			const priorNew = new Set(newAbove);
 			let anchorId = batch.anchorId;
-			if (!launch && !jump) {
+			if (!launch && !jump && !options.initial) {
 				const current = readingPosition();
 				const currentAnchor = current.anchors[0];
 				if (
@@ -167,21 +272,55 @@
 				}
 			}
 			const anchorIndex = anchorId ? batch.ids.indexOf(anchorId) : 0;
-			newAbove = batch.ids
+			const arrivals = batch.ids
 				.slice(0, anchorIndex)
 				.filter((id) => !previousIds.has(id) || priorNew.has(id));
-			stories = batch.items;
+			const nextMode = options.mode ?? mode;
+			if (nextMode === 'personal' && options.foreground && position?.anchors.length) {
+				newAbove = arrivals;
+				return;
+			}
+			const jumpToNew = nextMode === 'personal' && jump && !options.mode;
+			if (jumpToNew) anchorId = newAbove.find((id) => batch.ids.includes(id));
+			const viewAnchor = !launch && !jump ? readingPosition().anchors[0] : undefined;
+			const settings =
+				profile && (nextMode === 'personal' || options.mode) ? readProfile() : undefined;
+			const next =
+				nextMode === 'personal' && settings
+					? await personalize(
+							{ ...batch, anchorId },
+							settings,
+							launch ? position?.displayPrefix : undefined
+						)
+					: undefined;
+			if (!active || (options.initial && restored)) return;
+			if (next && !launch && !jump) {
+				const current = readingPosition();
+				if (current.anchors[0] !== viewAnchor) {
+					failedAction = 'refresh';
+					failure = 'You moved while the feed was refreshing. Refresh again when you’re ready.';
+					retryRefresh = () => refresh(readingPosition());
+					return;
+				}
+				if (current.anchors.length) position = current;
+			}
+			if (options.mode && settings) profile = writeProfile({ ...settings, mode: options.mode });
+			mode = settings ? nextMode : 'hn';
+			newAbove = arrivals;
+			stories = next?.items ?? batch.items;
 			ids = batch.ids;
-			first = batch.start;
-			cursor = batch.end;
+			order = next?.order;
+			first = next?.start ?? batch.start;
+			cursor = next?.end ?? batch.end;
 			initialFailed = 0;
 			feedFailure = '';
 			message = 'Feed refreshed.';
-			if (!launch && !jump) trackAnalytics('feed_refresh');
+			if (!launch && !jump && !options.initial) trackAnalytics('feed_refresh');
 			await tick();
 			if (!active) return;
-			if (anchorId && position) {
-				placeStory(anchorId, position.offset);
+			if (anchorId && (position || jumpToNew)) {
+				const offset = position?.offset ?? 0;
+				placeStory(anchorId, offset);
 				// The sticky header can collapse after the first scroll changes its height.
 				await new Promise<void>((resolve) =>
 					requestAnimationFrame(() => requestAnimationFrame(() => resolve()))
@@ -191,7 +330,7 @@
 						(animation) => animation.finished
 					)
 				);
-				if (active) placeStory(anchorId, position.offset);
+				if (active) placeStory(anchorId, offset);
 			} else if (jump || launch || anchors.length) {
 				scrollTo({ top: 0, behavior: 'instant' });
 			}
@@ -206,7 +345,7 @@
 
 	async function loadBatch(event: MouseEvent, earlier = false) {
 		const start = earlier ? Math.max(0, first - 30) : cursor;
-		const end = earlier ? first : Math.min(ids.length, cursor + 30);
+		const end = earlier ? first : Math.min(displayIds.length, cursor + 30);
 		if (pending || start >= end) return;
 		const action = earlier ? 'earlier' : 'more';
 		pending = action;
@@ -214,21 +353,14 @@
 		failure = '';
 		message = '';
 		try {
-			const response = await fetch(
-				`/api/stories?ids=${ids.slice(start, end).join(',')}`,
-				requestOptions()
-			);
-			if (!response.ok) throw new Error('unavailable');
-			const result: { items: Item[]; failed: number } = await response.json();
+			const result = await fetchStories(displayIds.slice(start, end));
 			if (!active) return;
 			const existing = new Map(stories.map((item) => [item.id, item]));
 			const added = result.items.filter((item) => !existing.has(item.id));
 			for (const item of result.items) existing.set(item.id, item);
 			const scroll = window.scrollY;
 			const position = earlier ? readingPosition() : null;
-			stories = [...existing.values()].sort(
-				(a, b) => (ranks.get(a.id) ?? 0) - (ranks.get(b.id) ?? 0)
-			);
+			stories = displayIds.flatMap((id) => existing.get(id) ?? []);
 			if (result.failed) {
 				failedAction = action;
 				failure = 'Some stories couldn’t be loaded. Retry to finish this batch.';
@@ -258,18 +390,41 @@
 		if (!to?.url.searchParams.has('launch')) savePosition();
 	});
 	$effect(() => {
-		if (!active || page.url.searchParams.get('launch') !== '1') return;
+		if (!active || navigating.to) return;
+		const launching = page.url.searchParams.get('launch') === '1';
 		untrack(() => {
+			if (!launching) {
+				if (!initialized && !restored && mode === 'personal' && !feedFailure)
+					void refresh(undefined, false, false, { initial: true });
+				initialized = true;
+				return;
+			}
 			const saved = recentPosition();
 			if (saved && page.url.pathname !== feedPath(saved.feed)) return;
+			initialized = true;
 			const url = new URL(page.url.href);
 			url.searchParams.delete('launch');
 			replaceState(url, page.state);
 			if (saved?.anchors.length) void refresh(saved, false, true);
+			else if (mode === 'personal' && !feedFailure)
+				void refresh(undefined, false, false, { initial: true });
 		});
 	});
 
 	onMount(() => {
+		if (data.recommendationsEnabled) {
+			try {
+				profile = readProfile();
+				if (!restored) mode = profile.mode;
+			} catch {
+				tuningMessage = 'Personalized order is unavailable because the profile couldn’t be read.';
+				if (mode === 'personal') {
+					mode = 'hn';
+					order = undefined;
+					({ items: stories, ids, start: first, end: cursor } = data);
+				}
+			}
+		}
 		active = true;
 		const onScroll = () => {
 			if (!saveTimer)
@@ -283,7 +438,7 @@
 				hiddenAt = Date.now();
 				savePosition();
 			} else if (hiddenAt && Date.now() - Math.max(hiddenAt, lastRequest) >= refreshAfter) {
-				void refresh(readingPosition());
+				void refresh(readingPosition(), false, false, { foreground: true });
 			}
 		};
 		let touch: { x: number; y: number } | undefined;
@@ -397,6 +552,55 @@
 			</button>
 		</div>
 	</div>
+	{#if active && data.recommendationsEnabled && !feedFailure}
+		<div class="recommendation-controls">
+			<div class="recommendation-options" role="group" aria-label="Feed order">
+				<button
+					type="button"
+					aria-pressed={mode === 'hn'}
+					disabled={!profile || !!pending}
+					onclick={() => mode !== 'hn' && refresh(undefined, true, false, { mode: 'hn' })}
+					>HN order</button
+				>
+				<button
+					type="button"
+					aria-pressed={mode === 'personal'}
+					disabled={!profile || !!pending}
+					onclick={() =>
+						mode !== 'personal' && refresh(undefined, true, false, { mode: 'personal' })}
+					>For you</button
+				>
+			</div>
+			{#if profile && mode === 'personal'}
+				<details class="recommendation-tuning">
+					<summary>Tune your feed</summary>
+					<p>Saved stories and your feedback tune the next refresh on this device.</p>
+					<div class="recommendation-options" role="group" aria-label="Ranking strength">
+						{#each ['light', 'strong'] as const as strength (strength)}
+							<button
+								type="button"
+								aria-pressed={profile.strength === strength}
+								disabled={!!pending}
+								onclick={() => changeStrength(strength)}
+								>{strength === 'light' ? 'Light' : 'Strong'}</button
+							>
+						{/each}
+					</div>
+					<button
+						type="button"
+						class="recommendation-reset"
+						disabled={!!pending}
+						onclick={() =>
+							editProfile(
+								(current) => ({ ...current, strength: 'light', feedback: [] }),
+								'Feedback and strength reset. Saved stories still inform your next refresh.'
+							)}>Reset tuning</button
+					>
+				</details>
+			{/if}
+			<p class="recommendation-status" role="status">{tuningMessage}</p>
+		</div>
+	{/if}
 	{#if pending === 'refresh' || failedAction === 'refresh' || message === 'Feed refreshed.'}
 		<p class="feed-feedback" role="status">
 			{pending === 'refresh' ? 'Refreshing feed…' : failure || message}
@@ -431,9 +635,11 @@
 				{#if failedAction === 'earlier'}<p class="inline-error" role="status">{failure}</p>{/if}
 			</div>
 		{/if}
-		{#each stories as item (item.id)}<StoryRow {item} rank={ranks.get(item.id) ?? 0} />{:else}<div
-				class="notice"
-			>
+		{#each stories as item (item.id)}<StoryRow
+				{item}
+				rank={ranks.get(item.id) ?? 0}
+				feedback={mode === 'personal' && profile ? storyFeedback : undefined}
+			/>{:else}<div class="notice">
 				<h2>You’ve reached the quiet part.</h2>
 				<p>
 					No stories here. <a href={data.feed.id === 'top' ? '/' : `/${data.feed.id}`}
@@ -465,6 +671,28 @@
 		</p>
 	</div>
 </section>
+
+{#snippet storyFeedback(item: Item)}
+	<span
+		class="story-tuning"
+		role="group"
+		aria-label={`Recommendations for ${item.title ?? 'story'}`}
+	>
+		{#each ['more', 'less'] as const as vote (vote)}
+			{@const label = vote === 'more' ? 'More like this' : 'Less like this'}
+			<button
+				class="story-feedback"
+				type="button"
+				aria-label={label}
+				title={label}
+				aria-pressed={votes.get(item.id) === vote}
+				disabled={!!pending}
+				onclick={() => voteOn(item, vote)}
+				><Icon name={vote === 'more' ? 'plus' : 'minus'} size={15} /></button
+			>
+		{/each}
+	</span>
+{/snippet}
 
 {#if newAbove.length}
 	<div class="reader-notice">

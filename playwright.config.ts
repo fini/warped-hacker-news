@@ -14,7 +14,7 @@ export default defineConfig({
 	webServer: process.env.TEST_BASE_URL
 		? undefined
 		: {
-				command: 'npm run preview -- --port 8787',
+				command: 'npm run preview -- --port 8787 --var RECOMMENDATIONS_ENABLED:true',
 				url: 'http://localhost:8787',
 				reuseExistingServer: !process.env.CI,
 				timeout: 60000

@@ -4,7 +4,7 @@
 	"main": ".svelte-kit/cloudflare/_worker.js",
 	"compatibility_date": "2026-11-17",
 	"workers_dev": true,
-	"vars": { "ANALYTICS_ENABLED": "false" },
+	"vars": { "ANALYTICS_ENABLED": "false", "RECOMMENDATIONS_ENABLED": "true" },
 	"assets": {
 		"binding": "ASSETS",
 		"directory": ".svelte-kit/cloudflare"
