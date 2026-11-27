@@ -122,6 +122,23 @@ test('topic labels connect different headlines and readers can edit their topic 
 	page
 }) => {
 	await feedFixtures(page, () => ranked);
+	await page.addInitScript(() =>
+		localStorage.setItem(
+			'whn-recommendations-v1',
+			JSON.stringify({
+				mode: 'hn',
+				feedback: [],
+				preferences: {
+					ai: 'follow',
+					dev: 'follow',
+					data: 'follow',
+					security: 'follow',
+					business: 'follow',
+					culture: 'follow'
+				}
+			})
+		)
+	);
 	await page.route('**/api/recommendations/topics', (route) =>
 		route.fulfill({
 			json: {
@@ -151,9 +168,15 @@ test('topic labels connect different headlines and readers can edit their topic 
 	await storyTags.getByRole('button', { name: 'Databases: Neutral' }).click();
 	await expect(storyTags.getByRole('button', { name: 'Databases: Following' })).toBeVisible();
 	await page.getByText('Feed insights', { exact: true }).click();
-	const cloud = page.getByRole('list', { name: 'Your topic cloud' });
+	const cloud = page.getByRole('list', { name: 'Your topic signals' });
 	const cloudTag = cloud.getByRole('button', { name: 'Databases: Following' });
-	await expect(cloudTag).toHaveText('Databases');
+	await expect(cloud.getByRole('button').first()).toHaveAccessibleName('Databases: Following');
+	await expect(cloud.getByRole('listitem')).toHaveCount(6);
+	await expect(cloudTag).toHaveAccessibleDescription('Learned score +2');
+	await page.getByRole('button', { name: 'Show all 8 topics' }).click();
+	await expect(cloud.getByRole('listitem')).toHaveCount(8);
+	await page.getByRole('button', { name: 'Show fewer topics' }).click();
+	await expect(cloud.getByRole('listitem')).toHaveCount(6);
 	await cloudTag.click();
 	await expect(cloud.getByRole('button', { name: 'Databases: Muted' })).toBeVisible();
 	await expect(storyTags.getByRole('button', { name: 'Databases: Muted' })).toBeVisible();

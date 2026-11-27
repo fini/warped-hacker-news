@@ -38,6 +38,8 @@
 	} = $props();
 
 	let confirm: HTMLDialogElement;
+	let showAllSignals = $state(false);
+	const signalLimit = 6;
 	const cloud = $derived(
 		[...new Set([...Object.keys(preferences), ...weights.keys()])]
 			.filter((id) => preferences[id] || weights.get(id))
@@ -47,6 +49,8 @@
 					topicLabel(a).localeCompare(topicLabel(b))
 			)
 	);
+	const visibleSignals = $derived(showAllSignals ? cloud : cloud.slice(0, signalLimit));
+	const strongestSignal = $derived(Math.max(1, Math.abs(weights.get(cloud[0]) ?? 0)));
 	const editor = $derived([...new Set([...broadTopicIds, ...cloud, ...availableTopics])]);
 	const cost = $derived(
 		pilot ? ((pilot.inputTokens * pilot.pricePerMillion) / 1_000_000).toFixed(4) : ''
@@ -57,23 +61,36 @@
 	<summary>Feed insights</summary>
 	<div class="feed-insights-body">
 		<section aria-labelledby="personal-topics-title">
-			<h3 id="personal-topics-title">Your topic cloud</h3>
-			<p>
-				Tap once to follow, twice to mute, and a third time to reset. Muted tags rank lower in For
-				you.
-			</p>
+			<h3 id="personal-topics-title">Your topic signals</h3>
 			{#if cloud.length}
-				<ul class="topic-cloud" aria-label="Your topic cloud">
-					{#each cloud as id (id)}
-						{@const weight = weights.get(id) ?? 0}
-						{@const preference = preferences[id]}
-						<li style:--topic-scale={0.9 + Math.min(4, Math.abs(weight) || 2) * 0.12}>
-							<TopicControl {id} {preference} {weight} disabled={busy} onCycle={onTopicCycle} />
+				<p>Strongest learned signals first. Tap a topic to follow, mute, or reset it.</p>
+				<ol id="topic-signal-list" class="topic-signals" aria-label="Your topic signals">
+					{#each visibleSignals as id (id)}
+						<li>
+							<TopicControl
+								{id}
+								preference={preferences[id]}
+								weight={weights.get(id) ?? 0}
+								signalMax={strongestSignal}
+								disabled={busy}
+								onCycle={onTopicCycle}
+							/>
 						</li>
 					{/each}
-				</ul>
+				</ol>
+				{#if cloud.length > signalLimit}
+					<button
+						type="button"
+						class="topic-signals-toggle"
+						aria-controls="topic-signal-list"
+						aria-expanded={showAllSignals}
+						onclick={() => (showAllSignals = !showAllSignals)}
+					>
+						{showAllSignals ? 'Show fewer topics' : `Show all ${cloud.length} topics`}
+					</button>
+				{/if}
 			{:else}
-				<p>Follow a topic or give feedback on a tagged story to start your cloud.</p>
+				<p>Follow a topic or give feedback on a tagged story to start seeing signals here.</p>
 			{/if}
 			<details class="topic-editor">
 				<summary>Choose topics</summary>
