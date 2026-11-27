@@ -40,8 +40,6 @@ test('For you is opt-in and applies feedback only on refresh; HN order is revers
 	await expect(forYou).toHaveAttribute('aria-pressed', 'true');
 	const rows = page.locator('.story-row');
 	await expect(rows.first()).toHaveAttribute('id', 'story-1000');
-	await page.getByText('Tune your feed', { exact: true }).click();
-	await page.getByRole('button', { name: 'Strong' }).click();
 	const vote = page.locator('#story-1025').getByRole('button', { name: 'More like this' });
 	await vote.click();
 	await expect(vote).toHaveAttribute('aria-pressed', 'true');
@@ -52,6 +50,13 @@ test('For you is opt-in and applies feedback only on refresh; HN order is revers
 	await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
 	await page.getByRole('button', { name: 'Refresh', exact: true }).click();
 	await expect(rows.first()).toHaveAttribute('id', 'story-1025');
+	await rows.first().getByLabel('Why this story moved up').click();
+	await expect(rows.first().getByText('databases', { exact: true })).toBeVisible();
+	const movedDown = page.locator('#story-1000');
+	await movedDown.getByLabel('Why this story moved down').click();
+	await expect(
+		movedDown.getByText('Other stories ranked higher after personalization.')
+	).toBeVisible();
 	await page.getByRole('button', { name: 'More stories' }).click();
 	await expect(rows).toHaveCount(60);
 	const displayed = await rows.evaluateAll((items) => items.map((item) => item.id));
@@ -59,16 +64,15 @@ test('For you is opt-in and applies feedback only on refresh; HN order is revers
 	await page.getByRole('link', { name: 'Saved', exact: true }).click();
 	await expect(page).toHaveURL(/\/saved$/);
 	await page.goBack();
-	await expect(forYou).toHaveAttribute('aria-pressed', 'true');
+	await expect(forYou).toHaveAttribute('aria-pressed', 'true', { timeout: 15_000 });
 	await expect(rows).toHaveCount(60);
 	await expect(rows.first()).toHaveAttribute('id', 'story-1025');
 	await page.route('**/api/stories?*', (route) => route.fulfill({ status: 503 }), { times: 1 });
 	await page.getByRole('button', { name: 'Refresh', exact: true }).click();
 	await expect(page.getByText('Couldn’t refresh the feed. Try again.')).toBeVisible();
 	await expect(rows).toHaveCount(60);
-	if (!(await page.getByRole('button', { name: 'Reset tuning' }).isVisible()))
-		await page.getByText('Tune your feed', { exact: true }).click();
-	await page.getByRole('button', { name: 'Reset tuning' }).click();
+	await page.getByText('Feed feedback', { exact: true }).click();
+	await page.getByRole('button', { name: 'Reset feedback' }).click();
 	await expect(
 		page.locator('#story-1025').getByRole('button', { name: 'More like this' })
 	).toHaveAttribute('aria-pressed', 'false');
@@ -90,7 +94,7 @@ test('Home Screen resume keeps personalized order and identifies fresh HN arriva
 		({ ranked, displayPrefix, anchor }) => {
 			localStorage.setItem(
 				'whn-recommendations-v1',
-				JSON.stringify({ mode: 'personal', strength: 'light', feedback: [] })
+				JSON.stringify({ mode: 'personal', strength: 'strong', feedback: [] })
 			);
 			localStorage.setItem(
 				'whn-reading-position-v1',

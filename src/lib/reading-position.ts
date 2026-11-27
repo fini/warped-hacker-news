@@ -11,6 +11,7 @@ export interface ReadingPosition {
 	offset: number;
 	ids: number[];
 	displayPrefix?: number[];
+	matches?: Record<number, string>;
 }
 
 export function recentPosition(): ReadingPosition | null {
@@ -32,7 +33,17 @@ export function recentPosition(): ReadingPosition | null {
 				new Set(prefix).size !== prefix.length)
 		)
 			return null;
-		return value;
+		const matches = value.matches;
+		const validated =
+			prefix && matches && typeof matches === 'object'
+				? Object.fromEntries(
+						prefix.flatMap((id) => {
+							const match = matches[id];
+							return typeof match === 'string' && match.length <= 257 ? [[id, match]] : [];
+						})
+					)
+				: undefined;
+		return { ...value, matches: validated };
 	} catch {
 		return null;
 	}

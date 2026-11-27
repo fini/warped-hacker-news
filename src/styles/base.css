@@ -786,6 +786,35 @@ h2,
 .recommendation-status:empty {
 	position: absolute;
 }
+.story-insight summary {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	width: 1.5rem;
+	min-height: 1.5rem;
+	border-radius: var(--radius);
+	cursor: pointer;
+	list-style: none;
+}
+.story-insight summary::-webkit-details-marker {
+	display: none;
+}
+.story-insight summary:hover {
+	background: var(--raised);
+}
+.story-insight.promoted summary {
+	color: var(--accent);
+}
+.story-insight[open] {
+	flex-basis: 100%;
+}
+.story-insight-copy {
+	margin: 0;
+	padding: var(--space-2);
+	border-radius: var(--radius);
+	background: var(--raised);
+	color: var(--text);
+}
 .feed-feedback,
 .earlier-stories {
 	grid-column: 1 / -1;

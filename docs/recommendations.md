@@ -25,8 +25,8 @@ checks passed. Record production enablement separately from deployment.
 
 ## Phase 1 — Local controls and ranking
 
-- Add **HN order / For you** to Top and put ranking strength and reset in
-  **Tune your feed**. Use `RECOMMENDATIONS_ENABLED` to control availability.
+- Add **HN order / For you** to Top and put reset under **Feed feedback**.
+  Use `RECOMMENDATIONS_ENABLED` to control availability.
   HN order is the default for readers. Other feeds and legacy paged links
   retain HN order. Add local **More like this**
   and **Less like this** actions with undo. They do not vote on Hacker News.
@@ -39,8 +39,8 @@ checks passed. Record production enablement separately from deployment.
   200,000 characters. Reset clears recommendation data without deleting Saved
   stories. Corrupt or unavailable storage falls back to HN order.
 - Keep original HN IDs separate from the displayed order. With evidence, blend
-  a normalized personal score with HN rank using **Light (0.30)** by default
-  and **Strong (0.60)** as an option. With no usable or differentiated evidence,
+  a normalized personal score with HN rank using a personalization weight of
+  up to 0.30. With no usable or differentiated evidence,
   return HN order. Use HN rank for ties. Leave positions after 100 untouched.
   Resolve any newly promoted story details via existing requests of at most
   30 IDs. Commit a fresh order on explicit refresh or a user-controlled mode
@@ -48,15 +48,19 @@ checks passed. Record production enablement separately from deployment.
   cards. Preserve the selected order in history snapshots, use HN item IDs for
   resume, and compute **New stories above** from upstream ranks. Stage foreground
   changes while a reader is mid-feed.
+- A lit bulb marks a story that moved up, and an unlit bulb marks a story that
+  moved down. Open it to compare the two ranks and see the strongest matching
+  title word or domain that contributed in that direction. When the move comes
+  from other stories shifting, explain that instead.
 
 ### Implementation checklist
 
-1. **Profile and scoring.** Add a versioned local profile for mode, strength,
-   and explicit feedback. Read Saved from its existing store when ranking. Keep
+1. **Profile and scoring.** Add a versioned local profile for mode and explicit
+   feedback. Read Saved from its existing store when ranking. Keep
    scoring a pure function and verify ties, positive and negative feedback,
    undo, bookmark removal, and the unchanged tail with deterministic fixtures.
 2. **Opt-in controls.** Gate the mode on Top with the runtime flag.
-   Add the mode switch, strength, reset, and accessible story
+   Add the mode switch, reset, and accessible story
    feedback. Show whether feedback was recorded and when it will affect the
    order. Keep server-rendered HN order as the fallback if storage is blocked.
 3. **Feed integration.** Keep canonical HN IDs for ranks and new-story
@@ -116,9 +120,9 @@ feedback. Physical iPhone verification is pending.
   retries and a job can make at most two Jev calls. Live paid calls stay off
   until the pilot budget is agreed. Store keys only as Worker secrets.
 - Add an optional interest editor with follow, neutral, and **show lower**
-  states. Use parent-topic affinity as a fallback for sparse subtags. Show
-  **Why this?** on meaningful promotions, with a reason derived from the actual
-  local score. Keep fine-grained scoring diagnostics local and preview-only.
+  states. Use parent-topic affinity as a fallback for sparse subtags. Extend
+  the story lightbulb with topic explanations derived from the actual local
+  score. Keep fine-grained scoring diagnostics local and preview-only.
 
 ### Jev client and secret
 
@@ -198,6 +202,8 @@ feedback. Physical iPhone verification is pending.
   opting into For you, recording feedback, and refreshing.
   [Production](https://warped-hacker-news.fini-alring.workers.dev/) ·
   [Release commit](https://github.com/fini/warped-hacker-news/commit/40df6d805c13728bd7acf8a2a2012cd9e2e46441)
+- **2026-11-27:** removed the strength selector. For you uses the previous
+  Light weighting and retains each reader's saved mode and feedback.
 - **2026-11-27:** paid Jev activation is pending a specific budget. Use fixtures
   and the local baseline in the meantime. TypeSafe publishes context limits
   and organization-specific rate limits. Use the pilot to measure the actual

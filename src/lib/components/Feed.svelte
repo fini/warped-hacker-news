@@ -15,7 +15,6 @@
 		writeProfile,
 		type FeedMode,
 		type Profile,
-		type Strength,
 		type Vote
 	} from '#lib/recommendations';
 	import {
@@ -50,7 +49,11 @@
 	let stories = $state<Item[]>(untrack(() => data.items));
 	let ids = $state<number[]>(untrack(() => data.ids));
 	let order = $state<number[] | undefined>();
+	let matches = $state<Record<number, string>>({});
 	const displayIds = $derived(order ?? ids);
+	const displayRanks = $derived(
+		new Map(order?.slice(0, candidateLimit).map((id, index) => [id, index + 1]))
+	);
 	let profile = $state<Profile>();
 	let mode = $state<FeedMode>('hn');
 	let restored = false;
@@ -91,6 +94,7 @@
 			initialFailed,
 			newAbove,
 			order,
+			matches,
 			mode
 		}),
 		restore: (saved) => {
@@ -102,6 +106,7 @@
 			restored = true;
 			({ stories, ids, first, cursor, feedFailure, initialFailed, newAbove } = saved);
 			order = saved.order;
+			matches = saved.matches ?? {};
 			mode = saved.mode ?? 'hn';
 		}
 	});
@@ -137,7 +142,8 @@
 			anchors,
 			offset: row ? row.getBoundingClientRect().top - header : 0,
 			ids: [...ids],
-			displayPrefix: mode === 'personal' ? displayIds.slice(0, candidateLimit) : undefined
+			displayPrefix: mode === 'personal' ? displayIds.slice(0, candidateLimit) : undefined,
+			matches: mode === 'personal' ? matches : undefined
 		};
 	}
 
@@ -176,7 +182,7 @@
 		return (await response.json()) as { items: Item[]; failed: number };
 	}
 
-	async function personalize(batch: Batch, settings: Profile, previous?: number[]) {
+	async function personalize(batch: Batch, settings: Profile, previous?: ReadingPosition) {
 		const items = new Map(batch.items.map((item) => [item.id, item]));
 		const checked = new Set(batch.ids.slice(batch.start, batch.end));
 		async function fill(targets: number[]) {
@@ -190,18 +196,29 @@
 			}
 		}
 		let nextOrder = batch.ids;
+		let nextMatches: Record<number, string> = {};
 		const saved = $savedStories.stories;
-		if (previous?.length) nextOrder = resumeOrder(batch.ids, previous);
-		else if (settings.feedback.length || saved.length) {
+		if (previous?.displayPrefix?.length) {
+			nextOrder = resumeOrder(batch.ids, previous.displayPrefix);
+			nextMatches = previous.matches ?? {};
+		} else if (settings.feedback.length || saved.length) {
 			await fill(batch.ids.slice(0, candidateLimit));
-			nextOrder = rankStories(batch.ids, [...items.values()], settings, saved);
+			const ranked = rankStories(batch.ids, [...items.values()], settings, saved);
+			nextOrder = ranked.ids;
+			nextMatches = ranked.matches;
 		}
 		const anchorIndex = batch.anchorId ? nextOrder.indexOf(batch.anchorId) : -1;
 		const start = anchorIndex < 0 ? batch.start : Math.max(0, anchorIndex - 10);
 		const end = Math.min(start + 30, nextOrder.length);
 		const visible = nextOrder.slice(start, end);
 		await fill(visible);
-		return { order: nextOrder, start, end, items: visible.flatMap((id) => items.get(id) ?? []) };
+		return {
+			order: nextOrder,
+			matches: nextMatches,
+			start,
+			end,
+			items: visible.flatMap((id) => items.get(id) ?? [])
+		};
 	}
 
 	function editProfile(edit: (current: Profile) => Profile, success: string) {
@@ -219,13 +236,6 @@
 			votes.get(item.id) === vote
 				? 'Feedback removed. The order updates on your next refresh.'
 				: 'Feedback saved. The order updates on your next refresh.'
-		);
-	}
-
-	function changeStrength(strength: Strength) {
-		editProfile(
-			(current) => ({ ...current, strength }),
-			'Strength saved. Refresh to apply it to your existing feedback and Saved stories.'
 		);
 	}
 
@@ -287,11 +297,7 @@
 				profile && (nextMode === 'personal' || options.mode) ? readProfile() : undefined;
 			const next =
 				nextMode === 'personal' && settings
-					? await personalize(
-							{ ...batch, anchorId },
-							settings,
-							launch ? position?.displayPrefix : undefined
-						)
+					? await personalize({ ...batch, anchorId }, settings, launch ? position : undefined)
 					: undefined;
 			if (!active || (options.initial && restored)) return;
 			if (next && !launch && !jump) {
@@ -310,6 +316,7 @@
 			stories = next?.items ?? batch.items;
 			ids = batch.ids;
 			order = next?.order;
+			matches = next?.matches ?? {};
 			first = next?.start ?? batch.start;
 			cursor = next?.end ?? batch.end;
 			initialFailed = 0;
@@ -573,31 +580,17 @@
 			</div>
 			{#if profile && mode === 'personal'}
 				<details class="recommendation-tuning">
-					<summary>Tune your feed</summary>
-					<p>
-						Light stays closer to HN order. Strong gives your preferences more weight. The next
-						refresh applies your choice to all your existing feedback and Saved stories.
-					</p>
-					<div class="recommendation-options" role="group" aria-label="Ranking strength">
-						{#each ['light', 'strong'] as const as strength (strength)}
-							<button
-								type="button"
-								aria-pressed={profile.strength === strength}
-								disabled={!!pending}
-								onclick={() => changeStrength(strength)}
-								>{strength === 'light' ? 'Light' : 'Strong'}</button
-							>
-						{/each}
-					</div>
+					<summary>Feed feedback</summary>
+					<p>Your feedback and Saved stories shape For you on the next refresh.</p>
 					<button
 						type="button"
 						class="recommendation-reset"
 						disabled={!!pending}
 						onclick={() =>
 							editProfile(
-								(current) => ({ ...current, strength: 'light', feedback: [] }),
-								'Feedback and strength reset. Saved stories still inform your next refresh.'
-							)}>Reset tuning</button
+								(current) => ({ ...current, feedback: [] }),
+								'Feedback reset. Saved stories still inform your next refresh.'
+							)}>Reset feedback</button
 					>
 				</details>
 			{/if}
@@ -676,6 +669,8 @@
 </section>
 
 {#snippet storyFeedback(item: Item)}
+	{@const hnRank = ranks.get(item.id) ?? 0}
+	{@const movement = hnRank - (displayRanks.get(item.id) ?? hnRank)}
 	<span
 		class="story-tuning"
 		role="group"
@@ -695,6 +690,35 @@
 			>
 		{/each}
 	</span>
+	{#if movement}
+		{@const movedUp = movement > 0}
+		{@const record = matches[item.id]}
+		{@const match = record?.startsWith(movedUp ? '+' : '-') ? record.slice(1) : ''}
+		<details class="story-insight" class:promoted={movedUp}>
+			<summary
+				aria-label={`Why this story moved ${movedUp ? 'up' : 'down'}`}
+				title="Why this story moved"
+			>
+				<Icon name={movedUp ? 'bulb-lit' : 'bulb'} size={16} />
+			</summary>
+			<p class="story-insight-copy">
+				<strong
+					>Moved {movedUp ? 'up' : 'down'}
+					{Math.abs(movement)}
+					{Math.abs(movement) === 1 ? 'place' : 'places'}.</strong
+				>
+				{#if match}
+					{match.startsWith('host:') ? 'The domain' : 'The title word'}
+					<b>{match.replace(/^host:/, '')}</b>
+					{movedUp ? 'helped raise its score.' : 'helped lower its score.'}
+				{:else}
+					{movedUp
+						? 'Other stories ranked lower after personalization.'
+						: 'Other stories ranked higher after personalization.'}
+				{/if}
+			</p>
+		</details>
+	{/if}
 {/snippet}
 
 {#if newAbove.length}

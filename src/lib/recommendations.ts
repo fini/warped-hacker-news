@@ -1,11 +1,10 @@
 import { domain, type Item } from './hn';
 
 export type FeedMode = 'hn' | 'personal';
-export type Strength = 'light' | 'strong';
 export type Vote = 'more' | 'less';
 type Story = Pick<Item, 'id' | 'title' | 'url'>;
 type Feedback = Story & { vote: Vote };
-export type Profile = { mode: FeedMode; strength: Strength; feedback: Feedback[] };
+export type Profile = { mode: FeedMode; feedback: Feedback[] };
 
 export const profileKey = 'whn-recommendations-v1';
 export const candidateLimit = 100;
@@ -13,7 +12,7 @@ const maxRecords = 1000;
 const maxChars = 200_000;
 
 export function newProfile(): Profile {
-	return { mode: 'hn', strength: 'light', feedback: [] };
+	return { mode: 'hn', feedback: [] };
 }
 
 export function readProfile(): Profile {
@@ -24,7 +23,6 @@ export function readProfile(): Profile {
 	if (
 		!profile ||
 		!['hn', 'personal'].includes(profile.mode) ||
-		!['light', 'strong'].includes(profile.strength) ||
 		!Array.isArray(profile.feedback) ||
 		profile.feedback.length > maxRecords ||
 		!profile.feedback.every(
@@ -39,7 +37,7 @@ export function readProfile(): Profile {
 		new Set(profile.feedback.map(({ id }) => id)).size !== profile.feedback.length
 	)
 		throw new Error('Invalid recommendation profile');
-	return profile;
+	return { mode: profile.mode, feedback: profile.feedback };
 }
 
 export function writeProfile(profile: Profile) {
@@ -72,6 +70,7 @@ function features(story: Story) {
 }
 
 export function rankStories(ids: number[], items: Item[], profile: Profile, saved: Story[]) {
+	const matches: Record<number, string> = {};
 	const weights = new Map<string, number>();
 	const explicit = new Set(profile.feedback.map(({ id }) => id));
 	const evidence = [
@@ -84,26 +83,36 @@ export function rankStories(ids: number[], items: Item[], profile: Profile, save
 	for (const { item, weight } of evidence) {
 		for (const key of features(item)) weights.set(key, (weights.get(key) ?? 0) + weight);
 	}
-	if (!weights.size) return ids;
+	if (!weights.size) return { ids, matches };
 	const candidates = ids.slice(0, candidateLimit);
 	const byId = new Map(items.map((item) => [item.id, item]));
 	const scored = candidates.map((id, index) => {
 		const item = byId.get(id);
 		const keys = item ? features(item) : new Set<string>();
 		let affinity = 0;
-		for (const key of keys) affinity += weights.get(key) ?? 0;
-		return { id, index, affinity: affinity / Math.max(1, keys.size) };
+		let positive = '';
+		let negative = '';
+		for (const key of keys) {
+			const weight = weights.get(key) ?? 0;
+			affinity += weight;
+			if (weight > (weights.get(positive) ?? 0)) positive = key;
+			if (weight < (weights.get(negative) ?? 0)) negative = key;
+		}
+		return { id, index, affinity: affinity / Math.max(1, keys.size), positive, negative };
 	});
 	const low = Math.min(...scored.map(({ affinity }) => affinity));
 	const high = Math.max(...scored.map(({ affinity }) => affinity));
-	if (high <= low) return ids;
-	const blend = (profile.strength === 'strong' ? 0.6 : 0.3) * Math.min(1, (high - low) / 2);
+	if (high <= low) return { ids, matches };
+	const blend = 0.3 * Math.min(1, (high - low) / 2);
 	const score = ({ affinity, index }: (typeof scored)[number]) =>
 		(1 - blend) * (1 - index / (candidates.length - 1)) + blend * ((affinity - low) / (high - low));
-	return [
-		...scored.sort((a, b) => score(b) - score(a) || a.index - b.index).map(({ id }) => id),
-		...ids.slice(candidateLimit)
-	];
+	const ordered = scored.sort((a, b) => score(b) - score(a) || a.index - b.index);
+	for (const [position, entry] of ordered.entries()) {
+		const movement = entry.index - position;
+		if (movement > 0 && entry.affinity > 0) matches[entry.id] = `+${entry.positive.slice(0, 256)}`;
+		if (movement < 0 && entry.affinity < 0) matches[entry.id] = `-${entry.negative.slice(0, 256)}`;
+	}
+	return { ids: [...ordered.map(({ id }) => id), ...ids.slice(candidateLimit)], matches };
 }
 
 export function resumeOrder(ids: number[], previous: number[]) {
