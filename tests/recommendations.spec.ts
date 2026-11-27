@@ -142,7 +142,10 @@ test('topic labels connect different headlines and readers can edit their topic 
 	await page.route('**/api/recommendations/topics', (route) =>
 		route.fulfill({
 			json: {
-				stories: { 1020: ['infra', 'infra/db'], 1025: ['infra', 'infra/db'] },
+				stories: {
+					1020: ['infra', 'infra/db', 'policy', 'policy/eu', 'society'],
+					1025: ['infra', 'infra/db']
+				},
 				pilot: {
 					model: 'jev-1.14.0',
 					attempted: 2,
@@ -165,6 +168,15 @@ test('topic labels connect different headlines and readers can edit their topic 
 	await related.getByRole('button', { name: 'Why this story moved up' }).click();
 	await expect(related.locator('.story-insight-copy')).toContainText('The topic');
 	const storyTags = related.getByRole('list', { name: 'Story topics' });
+	await expect(storyTags.getByRole('listitem')).toHaveCount(2);
+	await expect(storyTags).toHaveCSS('flex-wrap', 'nowrap');
+	const moreTopics = related.getByRole('button', { name: 'Show 3 more topics' });
+	await moreTopics.click();
+	const extraTopics = related.getByRole('list', { name: 'Additional story topics' });
+	await expect(extraTopics.getByRole('listitem')).toHaveCount(3);
+	await expect(extraTopics).toContainText('Infrastructure');
+	await related.getByRole('button', { name: 'Hide additional topics' }).click();
+	await expect(extraTopics).toHaveCount(0);
 	await storyTags.getByRole('button', { name: 'Databases: Neutral' }).click();
 	await expect(storyTags.getByRole('button', { name: 'Databases: Following' })).toBeVisible();
 	await page.getByText('Feed insights', { exact: true }).click();

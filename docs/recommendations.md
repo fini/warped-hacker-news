@@ -141,6 +141,8 @@ feedback. Physical iPhone verification is pending.
 - The topic panel shows six signals by default, sorted by the magnitude of
   their learned scores. A signed meter shows the direction and strength of
   each signal. Thumb icons show manual preferences, and the list can expand.
+- Story rows show up to two topic labels on one line, prioritizing specific
+  tags. The extra-topic control reveals the remaining labels.
 - The production reader and private scheduler were verified on 2026-11-27.
   The first 10 stories returned 12,199 input tokens, about $0.00051 at the
   published rate. Nine had tags. The first sample included a clear Space tag
