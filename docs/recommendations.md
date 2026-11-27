@@ -1,8 +1,8 @@
 # Warped HN recommendation roadmap
 
 **Status on 2026-11-27:** Phase 1 is live on Top as an opt-in. Phase 3 adds
-shared Jev tags and Feed insights. The private enrichment Worker is running the
-approved 100-attempt pilot. Baseline revision: `8dd01a2`.
+shared Jev tags and Feed insights. The initial 100-attempt pilot is complete.
+Baseline revision: `8dd01a2`.
 
 Personalized sorting will be an opt-in mode on Top. It can move stories within
 the first 100 Hacker News positions and keeps every story available. Hacker News
@@ -11,13 +11,13 @@ Workers AI and Jev will receive public story inputs for shared metadata only.
 
 ## Progress
 
-| Phase                         | Status                       | Evidence required to complete                                                     |
-| ----------------------------- | ---------------------------- | --------------------------------------------------------------------------------- |
-| 0. Design and decisions       | Done, 2026-11-27             | Roadmap written and initial decisions confirmed                                   |
-| 1. Local controls and ranking | Verified locally, 2026-11-27 | Lint, type check, 17 unit tests, build, and 17 targeted browser checks passed     |
-| 2. Shared embeddings          | Not started                  | Preview demonstrates bounded ingestion, public metadata, and outage fallback      |
-| 3. Jev labels and interests   | Pilot in progress            | See Feed insights for live coverage and usage. Human label validation is pending. |
-| 4. Rollout and portability    | Not started                  | Preview and production evidence, plus export and import checks                    |
+| Phase                         | Status                       | Evidence required to complete                                                 |
+| ----------------------------- | ---------------------------- | ----------------------------------------------------------------------------- |
+| 0. Design and decisions       | Done, 2026-11-27             | Roadmap written and initial decisions confirmed                               |
+| 1. Local controls and ranking | Verified locally, 2026-11-27 | Lint, type check, 17 unit tests, build, and 17 targeted browser checks passed |
+| 2. Shared embeddings          | Not started                  | Preview demonstrates bounded ingestion, public metadata, and outage fallback  |
+| 3. Jev labels and interests   | Pilot complete               | 100 classified, 87 tagged. Human label validation is pending.                 |
+| 4. Rollout and portability    | Not started                  | Preview and production evidence, plus export and import checks                |
 
 Update this table with dates, status, and links to the PR, test run, and
 deployment as each phase moves forward. Record changes to budgets, ranking
@@ -127,8 +127,9 @@ feedback. Physical iPhone verification is pending.
   Cron allows up to five attempts per minute while the pilot has capacity.
   Sample the live labels against human judgments and compare relevance with
   headline-only ranking. Embedding comparison remains a separate Phase 2 test.
-- Add an optional interest editor with follow, neutral, and **show lower**
-  states. Manual choices override learned weights for the topic. On tagged
+- Story tags, topic choices, and the personal tag cloud cycle through follow,
+  mute, and reset to neutral. Muting ranks matching stories lower. Manual
+  choices override learned weights for the topic. On tagged
   ranking, each candidate's own feedback is excluded from its similarity
   score and contributes a small direct adjustment. This lets labels and
   headings from prior feedback surface stories the user hasn't rated yet.
@@ -144,6 +145,9 @@ feedback. Physical iPhone verification is pending.
   descriptive and leaves taxonomy calibration open.
   [Production reader](https://warped-hacker-news.fini-alring.workers.dev/) ·
   [Release commit](https://github.com/fini/warped-hacker-news/commit/99ef4133)
+- The full pilot classified 100 stories and assigned tags to 87. Jev reported
+  119,033 input tokens, about $0.0050 at the published rate. The 100-attempt
+  limit ended the pilot without changing the live tag catalog.
 
 ### Jev client and secret
 

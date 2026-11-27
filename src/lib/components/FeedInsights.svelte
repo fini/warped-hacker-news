@@ -5,6 +5,7 @@
 		type TopicCatalog,
 		type TopicPreference
 	} from '#lib/story-topics';
+	import TopicControl from './TopicControl.svelte';
 
 	let {
 		weights,
@@ -18,7 +19,7 @@
 		pilot,
 		busy,
 		topicStatus,
-		onPreference,
+		onTopicCycle,
 		onClear
 	}: {
 		weights: Map<string, number>;
@@ -32,7 +33,7 @@
 		pilot?: TopicCatalog['pilot'];
 		busy: boolean;
 		topicStatus: 'idle' | 'loading' | 'ready' | 'unavailable';
-		onPreference: (id: string, preference?: TopicPreference) => void;
+		onTopicCycle: (id: string) => void;
 		onClear: () => void;
 	} = $props();
 
@@ -42,7 +43,6 @@
 			.filter((id) => preferences[id] || weights.get(id))
 			.sort(
 				(a, b) =>
-					Number(!!preferences[b]) - Number(!!preferences[a]) ||
 					Math.abs(weights.get(b) ?? 0) - Math.abs(weights.get(a) ?? 0) ||
 					topicLabel(a).localeCompare(topicLabel(b))
 			)
@@ -58,20 +58,17 @@
 	<div class="feed-insights-body">
 		<section aria-labelledby="personal-topics-title">
 			<h3 id="personal-topics-title">Your topic cloud</h3>
+			<p>
+				Tap once to follow, twice to mute, and a third time to reset. Muted tags rank lower in For
+				you.
+			</p>
 			{#if cloud.length}
 				<ul class="topic-cloud" aria-label="Your topic cloud">
 					{#each cloud as id (id)}
 						{@const weight = weights.get(id) ?? 0}
 						{@const preference = preferences[id]}
-						<li data-interest={preference ?? (weight < 0 ? 'lower' : 'learned')}>
-							<span>{topicLabel(id)}</span>
-							<small
-								>{preference === 'follow'
-									? 'Following'
-									: preference === 'lower'
-										? 'Show lower'
-										: `${weight > 0 ? '+' : ''}${weight} learned`}</small
-							>
+						<li style:--topic-scale={0.9 + Math.min(4, Math.abs(weight) || 2) * 0.12}>
+							<TopicControl {id} {preference} {weight} disabled={busy} onCycle={onTopicCycle} />
 						</li>
 					{/each}
 				</ul>
@@ -80,32 +77,14 @@
 			{/if}
 			<details class="topic-editor">
 				<summary>Choose topics</summary>
-				<p>
-					Tap a topic to cycle through Following, Show lower, and Neutral. Your choices take
-					priority over learned preferences on the next refresh.
-				</p>
-				<div class="topic-cloud" role="group" aria-label="Choose topics">
+				<div class="topic-choices" role="group" aria-label="Choose topics">
 					{#each editor as id (id)}
-						{@const value = preferences[id]}
-						<button
-							type="button"
-							data-interest={value}
+						<TopicControl
+							{id}
+							preference={preferences[id]}
 							disabled={busy}
-							onclick={() =>
-								onPreference(
-									id,
-									value === 'follow' ? 'lower' : value === 'lower' ? undefined : 'follow'
-								)}
-							aria-label={`${topicLabel(id)}: ${value === 'follow' ? 'Following' : value === 'lower' ? 'Show lower' : 'Neutral'}`}
-						>
-							<span>{topicLabel(id)}</span><small
-								>{value === 'follow'
-									? 'Following'
-									: value === 'lower'
-										? 'Show lower'
-										: 'Neutral'}</small
-							>
-						</button>
+							onCycle={onTopicCycle}
+						/>
 					{/each}
 				</div>
 			</details>

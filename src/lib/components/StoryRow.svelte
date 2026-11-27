@@ -9,13 +9,15 @@
 		rank,
 		feedback,
 		insight,
-		topics = []
+		topics = [],
+		topicControl
 	}: {
 		item: Item;
 		rank: number;
 		feedback?: Snippet<[Item]>;
 		insight?: { movement: number; match: string; saved: boolean };
 		topics?: string[];
+		topicControl?: Snippet<[string]>;
 	} = $props();
 	let insightOpen = $state(false);
 	const movedUp = $derived((insight?.movement ?? 0) > 0);
@@ -69,7 +71,12 @@
 		</div>
 		{#if visibleTopics.length}
 			<ul class="story-topics" aria-label="Story topics">
-				{#each visibleTopics as topic (topic)}<li>{topicLabel(topic)}</li>{/each}
+				{#each visibleTopics as topic (topic)}
+					<li>
+						{#if topicControl}{@render topicControl(topic)}{:else}<span>{topicLabel(topic)}</span
+							>{/if}
+					</li>
+				{/each}
 			</ul>
 		{/if}
 		{#if insight}

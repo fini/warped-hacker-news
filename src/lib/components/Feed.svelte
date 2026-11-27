@@ -21,12 +21,7 @@
 		type Profile,
 		type Vote
 	} from '#lib/recommendations';
-	import {
-		validTopics,
-		type StoryTopics,
-		type TopicCatalog,
-		type TopicPreference
-	} from '#lib/story-topics';
+	import { topicLabel, validTopics, type StoryTopics, type TopicCatalog } from '#lib/story-topics';
 	import {
 		feedPath,
 		recentPosition,
@@ -36,6 +31,7 @@
 	} from '#lib/reading-position';
 	import StoryRow from './StoryRow.svelte';
 	import FeedInsights from './FeedInsights.svelte';
+	import TopicControl from './TopicControl.svelte';
 	import Icon from './Icon.svelte';
 
 	type Batch = {
@@ -332,13 +328,25 @@
 		}
 	}
 
-	function setTopicPreference(id: string, preference?: TopicPreference) {
-		editProfile((current) => {
-			const preferences = { ...current.preferences };
-			if (preference) preferences[id] = preference;
-			else delete preferences[id];
-			return { ...current, preferences };
-		}, 'Topic preference saved. The order updates on your next refresh.');
+	function cycleTopic(id: string) {
+		if (
+			editProfile((current) => {
+				const preferences = { ...current.preferences };
+				if (preferences[id] === 'lower') delete preferences[id];
+				else preferences[id] = preferences[id] === 'follow' ? 'lower' : 'follow';
+				return { ...current, preferences };
+			}, '')
+		) {
+			const preference = profile?.preferences?.[id];
+			const name = topicLabel(id);
+			const change =
+				preference === 'follow'
+					? `Following ${name}.`
+					: preference === 'lower'
+						? `Muted ${name}.`
+						: `Reset ${name} to neutral.`;
+			tuningMessage = `${change} Refresh to apply.`;
+		}
 	}
 
 	function resetPersonalization() {
@@ -759,7 +767,7 @@
 					pilot={catalog?.pilot}
 					busy={!!pending}
 					{topicStatus}
-					onPreference={setTopicPreference}
+					onTopicCycle={cycleTopic}
 					onClear={resetPersonalization}
 				/>
 			{/if}
@@ -806,6 +814,7 @@
 				feedback={mode === 'personal' && profile ? storyFeedback : undefined}
 				insight={storyInsight(item.id)}
 				topics={publicTopics[item.id]}
+				topicControl={mode === 'personal' && profile ? storyTopicControl : undefined}
 			/>{:else}<div class="notice">
 				<h2>You’ve reached the quiet part.</h2>
 				<p>
@@ -838,6 +847,15 @@
 		</p>
 	</div>
 </section>
+
+{#snippet storyTopicControl(id: string)}
+	<TopicControl
+		{id}
+		preference={profile?.preferences?.[id]}
+		disabled={!!pending}
+		onCycle={cycleTopic}
+	/>
+{/snippet}
 
 {#snippet storyFeedback(item: Item)}
 	<span

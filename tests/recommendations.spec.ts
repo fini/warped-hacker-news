@@ -147,14 +147,23 @@ test('topic labels connect different headlines and readers can edit their topic 
 	await expect(page.locator('.story-row').first()).toHaveAttribute('id', 'story-1020');
 	await related.getByRole('button', { name: 'Why this story moved up' }).click();
 	await expect(related.locator('.story-insight-copy')).toContainText('The topic');
+	const storyTags = related.getByRole('list', { name: 'Story topics' });
+	await storyTags.getByRole('button', { name: 'Databases: Neutral' }).click();
+	await expect(storyTags.getByRole('button', { name: 'Databases: Following' })).toBeVisible();
 	await page.getByText('Feed insights', { exact: true }).click();
-	await expect(page.getByRole('list', { name: 'Your topic cloud' })).toContainText('Databases');
+	const cloud = page.getByRole('list', { name: 'Your topic cloud' });
+	const cloudTag = cloud.getByRole('button', { name: 'Databases: Following' });
+	await expect(cloudTag).toHaveText('Databases');
+	await cloudTag.click();
+	await expect(cloud.getByRole('button', { name: 'Databases: Muted' })).toBeVisible();
+	await expect(storyTags.getByRole('button', { name: 'Databases: Muted' })).toBeVisible();
 	await expect(page.getByText('2 / 100', { exact: true })).toBeVisible();
 	await page.getByText('Choose topics', { exact: true }).click();
-	await page.getByRole('button', { name: 'Databases: Neutral' }).click();
-	await expect(page.getByRole('button', { name: 'Databases: Following' })).toBeVisible();
-	await page.getByRole('button', { name: 'Databases: Following' }).click();
-	await expect(page.getByRole('button', { name: 'Databases: Show lower' })).toBeVisible();
+	const picker = page.getByRole('group', { name: 'Choose topics' });
+	await picker.getByRole('button', { name: 'Databases: Muted' }).click();
+	await expect(picker.getByRole('button', { name: 'Databases: Neutral' })).toBeVisible();
+	await expect(cloud.getByRole('button', { name: 'Databases: Neutral' })).toBeVisible();
+	await expect(storyTags.getByRole('button', { name: 'Databases: Neutral' })).toBeVisible();
 });
 
 test('browser reload applies new feedback to a restored For you feed', async ({ page }) => {
