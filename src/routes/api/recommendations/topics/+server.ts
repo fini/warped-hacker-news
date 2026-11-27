@@ -1,0 +1,60 @@
+import { json } from '@sveltejs/kit';
+import { env } from 'cloudflare:workers';
+import { STORY_TOPICS_ENABLED } from '$app/env/private';
+import {
+	jevModel,
+	jevPricePerMillion,
+	topicVersion,
+	validTopics,
+	type TopicCatalog
+} from '#lib/story-topics';
+
+const headers = { 'Cache-Control': 'public, max-age=120, s-maxage=300' };
+
+export const GET: import('./$types').RequestHandler = async ({ url }) => {
+	const db = env.STORY_TOPICS;
+	if (!STORY_TOPICS_ENABLED || !db) return json({ unavailable: true }, { status: 503 });
+	const key = new Request(new URL(url.pathname, url.origin));
+	const cache = (globalThis.caches as (CacheStorage & { default?: Cache }) | undefined)?.default;
+	try {
+		const cached = await cache?.match(key);
+		if (cached) return new Response(cached.body, cached);
+	} catch {
+		// An unavailable edge cache does not prevent reading public labels.
+	}
+
+	try {
+		const [labels, stats] = await Promise.all([
+			db
+				.prepare(
+					'SELECT story_id, topics FROM story_topics WHERE vocabulary = ? ORDER BY updated_at DESC LIMIT 1000'
+				)
+				.bind(topicVersion)
+				.all<{ story_id: number; topics: string }>(),
+			db
+				.prepare('SELECT attempted, labeled, input_tokens FROM topic_runs WHERE id = 1')
+				.first<{ attempted: number; labeled: number; input_tokens: number }>()
+		]);
+		const payload: TopicCatalog = {
+			stories: Object.fromEntries(
+				labels.results.map(({ story_id, topics }) => [story_id, validTopics(JSON.parse(topics))])
+			),
+			pilot: {
+				model: jevModel,
+				attempted: stats?.attempted ?? 0,
+				labeled: stats?.labeled ?? 0,
+				inputTokens: stats?.input_tokens ?? 0,
+				pricePerMillion: jevPricePerMillion
+			}
+		};
+		const response = json(payload, { headers });
+		try {
+			await cache?.put(key, response.clone());
+		} catch {
+			/* Keep the response available if cache storage fails. */
+		}
+		return response;
+	} catch {
+		return json({ unavailable: true }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
+	}
+};

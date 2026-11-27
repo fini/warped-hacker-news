@@ -8,15 +8,25 @@
 	import { savedStories } from '#lib/saved';
 	import {
 		candidateLimit,
+		activeBookmarks,
+		clearPersonalization,
+		personalTopics,
 		rankStories,
 		readProfile,
 		recordVote,
+		rememberStoryTopics,
 		resumeOrder,
 		writeProfile,
 		type FeedMode,
 		type Profile,
 		type Vote
 	} from '#lib/recommendations';
+	import {
+		validTopics,
+		type StoryTopics,
+		type TopicCatalog,
+		type TopicPreference
+	} from '#lib/story-topics';
 	import {
 		feedPath,
 		recentPosition,
@@ -25,6 +35,7 @@
 		type ReadingPosition
 	} from '#lib/reading-position';
 	import StoryRow from './StoryRow.svelte';
+	import FeedInsights from './FeedInsights.svelte';
 	import Icon from './Icon.svelte';
 
 	type Batch = {
@@ -43,6 +54,7 @@
 			page: number;
 			failure: string;
 			recommendationsEnabled?: boolean;
+			topicsEnabled?: boolean;
 		};
 	} = $props();
 
@@ -55,14 +67,53 @@
 		new Map(order?.slice(0, candidateLimit).map((id, index) => [id, index + 1]))
 	);
 	let profile = $state<Profile>();
+	let catalog = $state<TopicCatalog>();
+	let topicStatus = $state<'idle' | 'loading' | 'ready' | 'unavailable'>('idle');
+	let topicRequest: Promise<StoryTopics> | undefined;
+	let topicsLoadedAt = 0;
 	let mode = $state<FeedMode>('hn');
 	let restored = false;
+	let appliedEpoch = 0;
 	let initialized = false;
 	let entryReady = $state(false);
 	let browserReload = false;
 	let tuningMessage = $state('');
 	const votes = $derived(new Map(profile?.feedback.map(({ id, vote }) => [id, vote])));
 	const savedIds = $derived(new Set($savedStories.stories.map(({ id }) => id)));
+	const publicTopics = $derived(catalog?.stories ?? {});
+	const topicWeights = $derived(
+		profile
+			? personalTopics(profile, $savedStories.stories, publicTopics)
+			: new Map<string, number>()
+	);
+	const bookmarks = $derived(profile ? activeBookmarks(profile, $savedStories.stories).length : 0);
+	const promotionVotes = $derived({
+		more:
+			profile?.feedback.filter((entry) => entry.promotedAtVote && entry.vote === 'more').length ??
+			0,
+		less:
+			profile?.feedback.filter((entry) => entry.promotedAtVote && entry.vote === 'less').length ?? 0
+	});
+	const candidates = $derived(ids.slice(0, candidateLimit));
+	const availableTopics = $derived([
+		...new Set(candidates.flatMap((id) => publicTopics[id] ?? []))
+	]);
+	const coverage = $derived({
+		classified: candidates.filter((id) => Object.hasOwn(publicTopics, id)).length,
+		tagged: candidates.filter((id) => publicTopics[id]?.length).length,
+		candidates: candidates.length
+	});
+	const statistics = $derived.by(() => {
+		const changes = candidates.map((id, index) => index + 1 - (displayRanks.get(id) ?? index + 1));
+		const up = changes.filter((change) => change > 0).length;
+		const down = changes.filter((change) => change < 0).length;
+		return {
+			up,
+			down,
+			average:
+				up + down ? changes.reduce((sum, change) => sum + Math.abs(change), 0) / (up + down) : 0
+		};
+	});
 	let first = $state(untrack(() => data.start));
 	let cursor = $state(untrack(() => data.end));
 	let feedFailure = $state(untrack(() => data.failure));
@@ -98,15 +149,20 @@
 			newAbove,
 			order,
 			insights: matches,
+			personalizationEpoch: appliedEpoch,
 			mode
 		}),
 		restore: (saved) => {
 			if (
 				saved.mode === 'personal' &&
-				(!data.recommendationsEnabled || (active && !profile) || profile?.mode === 'hn')
+				(!data.recommendationsEnabled ||
+					(active && !profile) ||
+					profile?.mode === 'hn' ||
+					(profile && (profile.clearedAt ?? 0) !== (saved.personalizationEpoch ?? 0)))
 			)
 				return;
 			restored = true;
+			appliedEpoch = saved.personalizationEpoch ?? 0;
 			({ stories, ids, first, cursor, feedFailure, initialFailed, newAbove } = saved);
 			order = saved.order;
 			matches = saved.insights ?? {};
@@ -146,7 +202,8 @@
 			offset: row ? row.getBoundingClientRect().top - header : 0,
 			ids: [...ids],
 			displayPrefix: mode === 'personal' ? displayIds.slice(0, candidateLimit) : undefined,
-			insights: mode === 'personal' ? matches : undefined
+			insights: mode === 'personal' ? matches : undefined,
+			personalizationEpoch: mode === 'personal' ? appliedEpoch : undefined
 		};
 	}
 
@@ -185,6 +242,36 @@
 		return (await response.json()) as { items: Item[]; failed: number };
 	}
 
+	function loadTopics(): Promise<StoryTopics> {
+		if (!data.topicsEnabled || Date.now() - topicsLoadedAt < 120_000)
+			return Promise.resolve(publicTopics);
+		if (topicRequest) return topicRequest;
+		topicStatus = 'loading';
+		topicRequest = (async () => {
+			try {
+				const response = await fetch('/api/recommendations/topics', {
+					signal: AbortSignal.any([life.signal, AbortSignal.timeout(4500)])
+				});
+				if (!response.ok) throw new Error('unavailable');
+				const result = (await response.json()) as TopicCatalog;
+				catalog = {
+					...result,
+					stories: Object.fromEntries(
+						Object.entries(result.stories).map(([id, tags]) => [id, validTopics(tags)])
+					)
+				};
+				topicsLoadedAt = Date.now();
+				topicStatus = 'ready';
+			} catch {
+				topicStatus = 'unavailable';
+			} finally {
+				topicRequest = undefined;
+			}
+			return publicTopics;
+		})();
+		return topicRequest;
+	}
+
 	async function personalize(batch: Batch, settings: Profile, previous?: ReadingPosition) {
 		const items = new Map(batch.items.map((item) => [item.id, item]));
 		const checked = new Set(batch.ids.slice(batch.start, batch.end));
@@ -201,12 +288,21 @@
 		let nextOrder = batch.ids;
 		let nextMatches: Record<number, string> = {};
 		const saved = $savedStories.stories;
-		if (previous?.displayPrefix?.length && previous.insights !== undefined) {
+		const topics = await loadTopics();
+		if (
+			previous?.displayPrefix?.length &&
+			previous.insights !== undefined &&
+			(previous.personalizationEpoch ?? 0) === (settings.clearedAt ?? 0)
+		) {
 			nextOrder = resumeOrder(batch.ids, previous.displayPrefix);
 			nextMatches = previous.insights;
-		} else if (settings.feedback.length || saved.length) {
+		} else if (
+			settings.feedback.length ||
+			activeBookmarks(settings, saved).length ||
+			Object.keys(settings.preferences ?? {}).length
+		) {
 			await fill(batch.ids.slice(0, candidateLimit));
-			const ranked = rankStories(batch.ids, [...items.values()], settings, saved);
+			const ranked = rankStories(batch.ids, [...items.values()], settings, saved, topics);
 			nextOrder = ranked.ids;
 			nextMatches = ranked.matches;
 		}
@@ -228,14 +324,34 @@
 		try {
 			profile = writeProfile(edit(readProfile()));
 			tuningMessage = success;
+			return true;
 		} catch {
 			tuningMessage = 'Couldn’t save your preference on this device.';
+			return false;
+		}
+	}
+
+	function setTopicPreference(id: string, preference?: TopicPreference) {
+		editProfile((current) => {
+			const preferences = { ...current.preferences };
+			if (preference) preferences[id] = preference;
+			else delete preferences[id];
+			return { ...current, preferences };
+		}, 'Topic preference saved. The order updates on your next refresh.');
+	}
+
+	function resetPersonalization() {
+		if (editProfile(clearPersonalization, 'Personalization cleared on this device.')) {
+			matches = {};
+			void refresh(readingPosition());
 		}
 	}
 
 	function voteOn(item: Item, vote: Vote) {
+		const upstream = ranks.get(item.id) ?? 0;
+		const promoted = (displayRanks.get(item.id) ?? upstream) < upstream;
 		editProfile(
-			(current) => recordVote(current, item, vote),
+			(current) => recordVote(current, item, vote, promoted),
 			votes.get(item.id) === vote
 				? 'Feedback removed. The order updates on your next refresh.'
 				: 'Feedback saved. The order updates on your next refresh.'
@@ -323,7 +439,19 @@
 				if (current.anchors.length) position = current;
 			}
 			if (options.mode && settings) profile = writeProfile({ ...settings, mode: options.mode });
+			if (next && profile && catalog) {
+				const current = readProfile();
+				const topicHistory = rememberStoryTopics(current, $savedStories.stories, publicTopics);
+				if (JSON.stringify(current.topicHistory ?? {}) !== JSON.stringify(topicHistory)) {
+					try {
+						profile = writeProfile({ ...current, topicHistory });
+					} catch {
+						/* Ranking can still use the current labels. */
+					}
+				}
+			}
 			mode = settings ? nextMode : 'hn';
+			appliedEpoch = settings?.clearedAt ?? 0;
 			newAbove = arrivals;
 			stories = next?.items ?? batch.items;
 			ids = batch.ids;
@@ -446,6 +574,20 @@
 		if (data.recommendationsEnabled) {
 			try {
 				profile = readProfile();
+				if (restored && mode === 'personal' && (profile.clearedAt ?? 0) !== appliedEpoch) {
+					restored = false;
+					order = undefined;
+					matches = {};
+					newAbove = [];
+					({
+						items: stories,
+						ids,
+						start: first,
+						end: cursor,
+						failure: feedFailure,
+						failed: initialFailed
+					} = data);
+				}
 				if (!restored) mode = profile.mode;
 			} catch {
 				tuningMessage = 'Personalized order is unavailable because the profile couldn’t be read.';
@@ -457,6 +599,7 @@
 			}
 		}
 		active = true;
+		void loadTopics();
 		const onScroll = () => {
 			if (!saveTimer)
 				saveTimer = setTimeout(() => {
@@ -603,20 +746,21 @@
 				>
 			</div>
 			{#if profile && mode === 'personal'}
-				<details class="recommendation-tuning">
-					<summary>Feed feedback</summary>
-					<p>Your feedback and Saved stories shape For you on the next refresh.</p>
-					<button
-						type="button"
-						class="recommendation-reset"
-						disabled={!!pending}
-						onclick={() =>
-							editProfile(
-								(current) => ({ ...current, feedback: [] }),
-								'Feedback reset. Saved stories still inform your next refresh.'
-							)}>Reset feedback</button
-					>
-				</details>
+				<FeedInsights
+					weights={topicWeights}
+					preferences={profile.preferences ?? {}}
+					{availableTopics}
+					{coverage}
+					{statistics}
+					feedback={profile.feedback.length}
+					{bookmarks}
+					{promotionVotes}
+					pilot={catalog?.pilot}
+					busy={!!pending}
+					{topicStatus}
+					onPreference={setTopicPreference}
+					onClear={resetPersonalization}
+				/>
 			{/if}
 			<p class="recommendation-status" role="status">{tuningMessage}</p>
 		</div>
@@ -660,6 +804,7 @@
 				rank={ranks.get(item.id) ?? 0}
 				feedback={mode === 'personal' && profile ? storyFeedback : undefined}
 				insight={storyInsight(item.id)}
+				topics={publicTopics[item.id]}
 			/>{:else}<div class="notice">
 				<h2>You’ve reached the quiet part.</h2>
 				<p>

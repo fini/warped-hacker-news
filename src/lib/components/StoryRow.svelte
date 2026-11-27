@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { age, domain, safeUrl, type Item } from '#lib/hn';
+	import { topicLabel } from '#lib/story-topics';
 	import type { Snippet } from 'svelte';
 	import Icon from './Icon.svelte';
 	import SaveStory from './SaveStory.svelte';
@@ -7,17 +8,22 @@
 		item,
 		rank,
 		feedback,
-		insight
+		insight,
+		topics = []
 	}: {
 		item: Item;
 		rank: number;
 		feedback?: Snippet<[Item]>;
 		insight?: { movement: number; match: string; saved: boolean };
+		topics?: string[];
 	} = $props();
 	let insightOpen = $state(false);
 	const movedUp = $derived((insight?.movement ?? 0) > 0);
 	const places = $derived(Math.abs(insight?.movement ?? 0));
 	const insightId = $derived(`story-insight-${item.id}`);
+	const visibleTopics = $derived(
+		[...topics].sort((a, b) => Number(b.includes('/')) - Number(a.includes('/'))).slice(0, 6)
+	);
 	const source = $derived(domain(item.url));
 	const commentCount = $derived(item.descendants ?? 0);
 	const commentLabel = $derived(`${commentCount} comments on ${item.title ?? 'Untitled'}`);
@@ -61,6 +67,11 @@
 				</button>
 			{/if}
 		</div>
+		{#if visibleTopics.length}
+			<ul class="story-topics" aria-label="Story topics">
+				{#each visibleTopics as topic (topic)}<li>{topicLabel(topic)}</li>{/each}
+			</ul>
+		{/if}
 		{#if insight}
 			{@const match = insight.match}
 			<p id={insightId} class="story-insight-copy" hidden={!insightOpen}>
@@ -77,6 +88,9 @@
 						priority.{/if}
 				{:else if match === 'bookmark:saved'}
 					You saved this story.
+				{:else if match.startsWith('topic:')}
+					The topic <b>{topicLabel(match.slice(6))}</b>
+					{movedUp ? 'matched your interests.' : 'matched a topic you prefer to see less often.'}
 				{:else}
 					{match.startsWith('host:') ? 'The domain' : 'The title word'}
 					<b>{match.replace(/^host:/, '')}</b>

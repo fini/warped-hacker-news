@@ -1,10 +1,17 @@
 import { domain, type Item } from './hn';
+import { topicIds, validTopics, type StoryTopics, type TopicPreference } from './story-topics';
 
 export type FeedMode = 'hn' | 'personal';
 export type Vote = 'more' | 'less';
-type Story = Pick<Item, 'id' | 'title' | 'url'>;
-type Feedback = Story & { vote: Vote };
-export type Profile = { mode: FeedMode; feedback: Feedback[] };
+type Story = Pick<Item, 'id' | 'title' | 'url'> & { savedAt?: number };
+type Feedback = Story & { vote: Vote; promotedAtVote?: boolean };
+export type Profile = {
+	mode: FeedMode;
+	feedback: Feedback[];
+	preferences?: Record<string, TopicPreference>;
+	topicHistory?: StoryTopics;
+	clearedAt?: number;
+};
 
 export const profileKey = 'whn-recommendations-v1';
 export const candidateLimit = 100;
@@ -31,32 +38,102 @@ export function readProfile(): Profile {
 				Number.isSafeInteger(entry.id) &&
 				entry.id > 0 &&
 				['more', 'less'].includes(entry.vote) &&
+				(entry.promotedAtVote === undefined || typeof entry.promotedAtVote === 'boolean') &&
 				typeof entry.title === 'string' &&
 				(entry.url === undefined || typeof entry.url === 'string')
 		) ||
 		new Set(profile.feedback.map(({ id }) => id)).size !== profile.feedback.length
 	)
 		throw new Error('Invalid recommendation profile');
-	return { mode: profile.mode, feedback: profile.feedback };
+	const preferences = Object.fromEntries(
+		Object.entries(profile.preferences ?? {}).filter(
+			([id, value]) => topicIds.has(id) && (value === 'follow' || value === 'lower')
+		)
+	);
+	const topicHistory = Object.fromEntries(
+		Object.entries(profile.topicHistory ?? {})
+			.slice(0, maxRecords)
+			.filter(([id]) => /^[1-9]\d*$/.test(id))
+			.map(([id, value]) => [id, validTopics(value)])
+	);
+	const clearedAt = Number.isFinite(profile.clearedAt) ? profile.clearedAt : undefined;
+	return { mode: profile.mode, feedback: profile.feedback, preferences, topicHistory, clearedAt };
 }
 
 export function writeProfile(profile: Profile) {
 	const feedback = profile.feedback.slice(0, maxRecords);
-	let next = { ...profile, feedback };
+	let history = Object.entries(profile.topicHistory ?? {}).slice(0, maxRecords);
+	let next = { ...profile, feedback, topicHistory: Object.fromEntries(history) };
 	let raw = JSON.stringify(next);
-	while (raw.length > maxChars && next.feedback.length) {
-		next = { ...next, feedback: next.feedback.slice(0, Math.floor(next.feedback.length * 0.9)) };
+	while (raw.length > maxChars && (next.feedback.length || history.length)) {
+		history = history.slice(0, Math.floor(history.length * 0.9));
+		next = {
+			...next,
+			feedback: next.feedback.slice(0, Math.floor(next.feedback.length * 0.9)),
+			topicHistory: Object.fromEntries(history)
+		};
 		raw = JSON.stringify(next);
 	}
 	localStorage.setItem(profileKey, raw);
 	return next;
 }
 
-export function recordVote(profile: Profile, { id, title, url }: Story, vote: Vote) {
+export function clearPersonalization(profile: Profile): Profile {
+	return { mode: profile.mode, feedback: [], clearedAt: Date.now() };
+}
+
+export function activeBookmarks(profile: Profile, saved: Story[]) {
+	const less = new Set(profile.feedback.filter(({ vote }) => vote === 'less').map(({ id }) => id));
+	return saved
+		.filter(
+			({ id, savedAt }) =>
+				!less.has(id) && (!profile.clearedAt || (savedAt ?? 0) > profile.clearedAt)
+		)
+		.slice(0, maxRecords);
+}
+
+export function rememberStoryTopics(profile: Profile, saved: Story[], catalog: StoryTopics) {
+	const storyIds = new Set(
+		[...profile.feedback, ...activeBookmarks(profile, saved)].map(({ id }) => id)
+	);
+	return Object.fromEntries(
+		[...storyIds].slice(0, maxRecords).flatMap((id) => {
+			const labels = catalog[id] ?? profile.topicHistory?.[id];
+			return labels?.length ? [[id, labels]] : [];
+		})
+	);
+}
+
+export function personalTopics(profile: Profile, saved: Story[], catalog: StoryTopics) {
+	const weights = new Map<string, number>();
+	for (const [stories, weight] of [
+		[activeBookmarks(profile, saved), 1],
+		[profile.feedback.filter(({ vote }) => vote === 'more'), 2],
+		[profile.feedback.filter(({ vote }) => vote === 'less'), -2]
+	] as const) {
+		for (const { id } of stories)
+			for (const topic of catalog[id] ?? profile.topicHistory?.[id] ?? [])
+				weights.set(topic, (weights.get(topic) ?? 0) + weight);
+	}
+	return weights;
+}
+
+export function recordVote(
+	profile: Profile,
+	{ id, title, url }: Story,
+	vote: Vote,
+	promotedAtVote?: boolean
+) {
 	const previous = profile.feedback.find((entry) => entry.id === id);
 	const feedback = profile.feedback.filter((entry) => entry.id !== id);
 	if (previous?.vote !== vote)
-		feedback.unshift({ id, title: (title ?? '').slice(0, 300), url: url?.slice(0, 1024), vote });
+		feedback.unshift({
+			id,
+			title: (title ?? '').slice(0, 300),
+			url: url?.slice(0, 1024),
+			vote,
+			promotedAtVote
+		});
 	return { ...profile, feedback };
 }
 
@@ -69,11 +146,17 @@ function features(story: Story) {
 	return words;
 }
 
-export function rankStories(ids: number[], items: Item[], profile: Profile, saved: Story[]) {
+export function rankStories(
+	ids: number[],
+	items: Item[],
+	profile: Profile,
+	saved: Story[],
+	catalog: StoryTopics = {}
+) {
 	const matches: Record<number, string> = {};
 	const weights = new Map<string, number>();
 	const votes = new Map(profile.feedback.map((item) => [item.id, item]));
-	const bookmarks = saved.filter(({ id }) => votes.get(id)?.vote !== 'less').slice(0, maxRecords);
+	const bookmarks = activeBookmarks(profile, saved);
 	const bookmarksById = new Map(bookmarks.map((item) => [item.id, item]));
 	const evidence = [
 		...profile.feedback.map((item) => ({ item, weight: item.vote === 'more' ? 2 : -2 })),
@@ -82,32 +165,95 @@ export function rankStories(ids: number[], items: Item[], profile: Profile, save
 	for (const { item, weight } of evidence) {
 		for (const key of features(item)) weights.set(key, (weights.get(key) ?? 0) + weight);
 	}
-	if (!weights.size) return { ids, matches };
+	const learned = personalTopics(profile, saved, catalog);
+	const preferences = profile.preferences ?? {};
 	const candidates = ids.slice(0, candidateLimit);
+	const topicScoring =
+		(learned.size > 0 || Object.keys(preferences).length > 0) &&
+		candidates.some((id) => catalog[id]?.length);
+	if (!weights.size && !topicScoring) return { ids, matches };
 	const byId = new Map(items.map((item) => [item.id, item]));
 	const scored = candidates.map((id, index) => {
 		const item = byId.get(id);
 		const keys = item ? features(item) : new Set<string>();
+		const vote = votes.get(id);
+		const bookmark = bookmarksById.get(id);
+		const voteWeight = vote?.vote === 'more' ? 2 : vote?.vote === 'less' ? -2 : 0;
+		const voteKeys = vote ? features(vote) : new Set<string>();
+		const bookmarkKeys = bookmark ? features(bookmark) : new Set<string>();
 		let affinity = 0;
 		let positive = '';
 		let negative = '';
+		let bestPositive = 0;
+		let bestNegative = 0;
 		for (const key of keys) {
-			const weight = weights.get(key) ?? 0;
+			const own = topicScoring
+				? (voteKeys.has(key) ? voteWeight : 0) + Number(bookmarkKeys.has(key))
+				: 0;
+			const weight = (weights.get(key) ?? 0) - own;
 			affinity += weight;
-			if (weight > (weights.get(positive) ?? 0)) positive = key;
-			if (weight < (weights.get(negative) ?? 0)) negative = key;
+			if (weight > bestPositive) {
+				positive = key;
+				bestPositive = weight;
+			}
+			if (weight < bestNegative) {
+				negative = key;
+				bestNegative = weight;
+			}
 		}
-		const matching = (signal: Story | undefined) =>
-			signal && [...features(signal)].some((key) => keys.has(key));
-		const vote = votes.get(id);
+		const hasVote = [...voteKeys].some((key) => keys.has(key));
+		const hasBookmark = [...bookmarkKeys].some((key) => keys.has(key));
+		const lexical = affinity / Math.max(1, keys.size);
+		const direct = topicScoring ? 0.15 * ((hasVote ? voteWeight : 0) + Number(hasBookmark)) : 0;
+		let topicScore = 0;
+		if (topicScoring) {
+			let strongest = 0;
+			let strongestTopic = '';
+			let count = 0;
+			const ownTopics = new Set(catalog[id] ?? profile.topicHistory?.[id] ?? []);
+			for (const topic of catalog[id] ?? []) {
+				const parent = topic.split('/')[0];
+				const preference = preferences[topic] ?? preferences[parent];
+				const learnedKey = learned.has(topic) ? topic : parent;
+				const own = ownTopics.has(learnedKey) ? voteWeight + Number(!!bookmark) : 0;
+				const value = (learned.get(learnedKey) ?? 0) - own;
+				const weight = preference
+					? preference === 'follow'
+						? 5
+						: -5
+					: Math.max(-3, Math.min(3, value));
+				if (!weight) continue;
+				topicScore += weight;
+				count++;
+				if (Math.abs(weight) > Math.abs(strongest)) {
+					strongest = weight;
+					strongestTopic = topic;
+				}
+			}
+			topicScore /= Math.max(1, count);
+			if (
+				strongestTopic &&
+				topicScore > 0 &&
+				strongest > 0 &&
+				topicScore > bestPositive / Math.max(1, keys.size)
+			)
+				positive = `topic:${strongestTopic}`;
+			if (
+				strongestTopic &&
+				topicScore < 0 &&
+				strongest < 0 &&
+				topicScore < bestNegative / Math.max(1, keys.size)
+			)
+				negative = `topic:${strongestTopic}`;
+		}
 		return {
 			id,
 			index,
-			affinity: affinity / Math.max(1, keys.size),
+			affinity: (topicScoring ? Math.max(-3, Math.min(3, lexical)) : lexical) + topicScore + direct,
 			positive,
 			negative,
-			vote: matching(vote) ? vote?.vote : undefined,
-			bookmarked: matching(bookmarksById.get(id))
+			vote: hasVote ? vote?.vote : undefined,
+			bookmarked: hasBookmark
 		};
 	});
 	const low = Math.min(...scored.map(({ affinity }) => affinity));
@@ -128,11 +274,11 @@ export function rankStories(ids: number[], items: Item[], profile: Profile, save
 					: entry.bookmarked
 						? 'bookmark:saved'
 						: entry.positive;
-			matches[entry.id] = `+${match.slice(0, 256)}`;
+			if (match) matches[entry.id] = `+${match.slice(0, 256)}`;
 		}
 		if (movement < 0 && entry.affinity < 0) {
 			const match = entry.vote === 'less' ? 'feedback:less' : entry.negative;
-			matches[entry.id] = `-${match.slice(0, 256)}`;
+			if (match) matches[entry.id] = `-${match.slice(0, 256)}`;
 		}
 	}
 	return { ids: [...ordered.map(({ id }) => id), ...ids.slice(candidateLimit)], matches };

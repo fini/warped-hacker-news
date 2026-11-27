@@ -12,6 +12,7 @@ export interface ReadingPosition {
 	ids: number[];
 	displayPrefix?: number[];
 	insights?: Record<number, string>;
+	personalizationEpoch?: number;
 }
 
 export function recentPosition(): ReadingPosition | null {

@@ -1,7 +1,8 @@
 # Warped HN recommendation roadmap
 
-**Status on 2026-11-27:** Phase 1 is live on Top as an opt-in. The enrichment
-Worker holds the Jev secret and is dormant. Baseline revision: `8dd01a2`.
+**Status on 2026-11-27:** Phase 1 is live on Top as an opt-in. Phase 3 adds
+shared Jev tags and Feed insights. The private enrichment Worker is running the
+approved 100-attempt pilot. Baseline revision: `8dd01a2`.
 
 Personalized sorting will be an opt-in mode on Top. It can move stories within
 the first 100 Hacker News positions and keeps every story available. Hacker News
@@ -10,13 +11,13 @@ Workers AI and Jev will receive public story inputs for shared metadata only.
 
 ## Progress
 
-| Phase                         | Status                       | Evidence required to complete                                                 |
-| ----------------------------- | ---------------------------- | ----------------------------------------------------------------------------- |
-| 0. Design and decisions       | Done, 2026-11-27             | Roadmap written and initial decisions confirmed                               |
-| 1. Local controls and ranking | Verified locally, 2026-11-27 | Lint, type check, 17 unit tests, build, and 17 targeted browser checks passed |
-| 2. Shared embeddings          | Not started                  | Preview demonstrates bounded ingestion, public metadata, and outage fallback  |
-| 3. Jev labels and interests   | Not started                  | Gold-set results, measured provider usage, and a documented pilot limit       |
-| 4. Rollout and portability    | Not started                  | Preview and production evidence, plus export and import checks                |
+| Phase                         | Status                       | Evidence required to complete                                                     |
+| ----------------------------- | ---------------------------- | --------------------------------------------------------------------------------- |
+| 0. Design and decisions       | Done, 2026-11-27             | Roadmap written and initial decisions confirmed                                   |
+| 1. Local controls and ranking | Verified locally, 2026-11-27 | Lint, type check, 17 unit tests, build, and 17 targeted browser checks passed     |
+| 2. Shared embeddings          | Not started                  | Preview demonstrates bounded ingestion, public metadata, and outage fallback      |
+| 3. Jev labels and interests   | Pilot in progress            | See Feed insights for live coverage and usage. Human label validation is pending. |
+| 4. Rollout and portability    | Not started                  | Preview and production evidence, plus export and import checks                    |
 
 Update this table with dates, status, and links to the PR, test run, and
 deployment as each phase moves forward. Record changes to budgets, ranking
@@ -25,7 +26,7 @@ checks passed. Record production enablement separately from deployment.
 
 ## Phase 1 — Local controls and ranking
 
-- Add **HN order / For you** to Top and put reset under **Feed feedback**.
+- Add **HN order / For you** to Top and put reset under **Feed insights**.
   Use `RECOMMENDATIONS_ENABLED` to control availability.
   HN order is the default for readers. Other feeds and legacy paged links
   retain HN order. Add local **More like this**
@@ -120,16 +121,21 @@ feedback. Physical iPhone verification is pending.
   with the proposal's 0.40 and 0.50 probability thresholds. Keep model output
   typed and validated. Keep clickbait and depth out of ranking until they show
   a useful effect on the evaluation set. [TypeSafe models and pricing](https://docs.typesafe.ai/models) · [Request rules](https://docs.typesafe.ai/api/errors)
-- Label a stratified set of about 200 public headlines, record precision and
-  coverage against human judgments, and compare the local baseline with
-  embeddings and tags before rollout. Use actual provider token usage and
-  error rates to estimate operating cost. The 100-job daily cap includes
-  retries and a job can make at most two Jev calls. Live paid calls stay off
-  until the pilot budget is agreed. Store keys only as Worker secrets.
+- The approved first pilot allows 100 story attempts total, including retries,
+  with up to two Jev calls per attempt. It records reported input tokens and
+  estimates spend using the pinned model price. There is no dollar cutoff.
+  Cron allows up to five attempts per minute while the pilot has capacity.
+  Sample the live labels against human judgments and compare relevance with
+  headline-only ranking. Embedding comparison remains a separate Phase 2 test.
 - Add an optional interest editor with follow, neutral, and **show lower**
-  states. Use parent-topic affinity as a fallback for sparse subtags. Extend
-  the story lightbulb with topic explanations derived from the actual local
-  score. Keep fine-grained scoring diagnostics local and preview-only.
+  states. Manual choices override learned weights for the topic. On tagged
+  ranking, each candidate's own feedback is excluded from its similarity
+  score and contributes a small direct adjustment. This lets labels and
+  headings from prior feedback surface stories the user hasn't rated yet.
+- Feed insights shows the editable tag cloud, coverage, rank movements, votes
+  on promoted stories, and shared Jev pilot usage. Clearing requires confirmation
+  and resets feedback and topics on the device. It leaves bookmarks in Saved
+  and excludes pre-reset bookmarks from new ranking.
 
 ### Jev client and secret
 
@@ -156,12 +162,18 @@ feedback. Physical iPhone verification is pending.
   for the value and deploys a new version. For local live tests, use a dedicated
   test key in the enrichment Worker's ignored `.dev.vars` file. Ordinary local,
   CI, and preview runs use fixtures. [Cloudflare Worker secrets](https://developers.cloudflare.com/workers/configuration/secrets/)
-- Default `JEV_ENABLED` to off. With the flag off or the binding missing, skip
-  Jev and retain embeddings and local ranking. Keep the key optional until
-  the pilot is activated. Verify with a fixture credential that the key is
+- `JEV_ENABLED` can pause classification while keeping public tags and local
+  ranking available. `STORY_TOPICS_ENABLED` controls the reader's topic feed.
+  Verify with a fixture credential that the key is
   used only in the provider Authorization header and stays out of browser
   assets, responses, and logs. Exercise the missing-key path without network
   access to the provider.
+
+Deploy the separate scheduler with
+`npx wrangler deploy --config workers/enrichment/wrangler.jsonc`. Apply its D1
+migrations with `npx wrangler d1 migrations apply STORY_TOPICS --remote`.
+Workers Builds deploys the reader from `main`. The reader's topic endpoint
+serves the same public catalog to every device and uses the edge cache.
 
 ## Phase 4 — Rollout and portability
 

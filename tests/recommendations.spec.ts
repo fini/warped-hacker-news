@@ -96,16 +96,65 @@ test('For you is opt-in and applies feedback only on refresh; HN order is revers
 	await page.getByRole('button', { name: 'Refresh', exact: true }).click();
 	await expect(page.getByText('Couldn’t refresh the feed. Try again.')).toBeVisible();
 	await expect(rows).toHaveCount(60);
-	await page.getByText('Feed feedback', { exact: true }).click();
-	await page.getByRole('button', { name: 'Reset feedback' }).click();
+	await page.getByText('Feed insights', { exact: true }).click();
+	await page.getByRole('button', { name: 'Clear personalization', exact: true }).click();
+	const confirm = page.getByRole('dialog', { name: 'Clear personalization?' });
+	await confirm.getByRole('button', { name: 'Cancel' }).click();
+	await expect(
+		page.locator('#story-1025').getByRole('button', { name: 'More like this' })
+	).toHaveAttribute('aria-pressed', 'true');
+	await page.getByRole('button', { name: 'Clear personalization', exact: true }).click();
+	await confirm.getByRole('button', { name: 'Clear personalization' }).click();
 	await expect(
 		page.locator('#story-1025').getByRole('button', { name: 'More like this' })
 	).toHaveAttribute('aria-pressed', 'false');
+	await expect(
+		page.locator('#story-1025').getByRole('button', { name: /Remove from Saved/ })
+	).toHaveAttribute('aria-pressed', 'true');
 	await hnOrder.click();
 	await expect(hnOrder).toHaveAttribute('aria-pressed', 'true');
 	await expect(rows.first()).toHaveAttribute('id', 'story-1000');
 	await page.goto('/?page=2');
 	await expect(forYou).toHaveCount(0);
+});
+
+test('topic labels connect different headlines and readers can edit their topic cloud', async ({
+	page
+}) => {
+	await feedFixtures(page, () => ranked);
+	await page.route('**/api/recommendations/topics', (route) =>
+		route.fulfill({
+			json: {
+				stories: { 1020: ['infra', 'infra/db'], 1025: ['infra', 'infra/db'] },
+				pilot: {
+					model: 'jev-1.14.0',
+					attempted: 2,
+					labeled: 2,
+					inputTokens: 1000,
+					pricePerMillion: 0.042
+				}
+			}
+		})
+	);
+	await page.goto('/');
+	await page.getByRole('button', { name: 'For you', exact: true }).click();
+	const source = page.locator('#story-1025');
+	await expect(source.getByRole('list', { name: 'Story topics' })).toContainText('Databases');
+	await source.getByRole('button', { name: 'More like this' }).click();
+	await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+	await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+	const related = page.locator('#story-1020');
+	await expect(page.locator('.story-row').first()).toHaveAttribute('id', 'story-1020');
+	await related.getByRole('button', { name: 'Why this story moved up' }).click();
+	await expect(related.locator('.story-insight-copy')).toContainText('The topic');
+	await page.getByText('Feed insights', { exact: true }).click();
+	await expect(page.getByRole('list', { name: 'Your topic cloud' })).toContainText('Databases');
+	await expect(page.getByText('2 / 100', { exact: true })).toBeVisible();
+	await page.getByText('Choose topics', { exact: true }).click();
+	await page.getByRole('button', { name: 'Databases: Neutral' }).click();
+	await expect(page.getByRole('button', { name: 'Databases: Following' })).toBeVisible();
+	await page.getByRole('button', { name: 'Databases: Following' }).click();
+	await expect(page.getByRole('button', { name: 'Databases: Show lower' })).toBeVisible();
 });
 
 test('browser reload applies new feedback to a restored For you feed', async ({ page }) => {

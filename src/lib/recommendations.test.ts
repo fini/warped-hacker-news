@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { newProfile, rankStories, recordVote, resumeOrder } from './recommendations';
+import {
+	activeBookmarks,
+	newProfile,
+	rankStories,
+	recordVote,
+	resumeOrder
+} from './recommendations';
 
 const ids = Array.from({ length: 120 }, (_, index) => index + 1);
 const stories = ids.map((id) => ({ id, title: id > 15 && id <= 35 ? 'Databases' : 'Physics' }));
@@ -46,5 +52,35 @@ describe('local ranking', () => {
 
 	it('keeps the relative order of surviving stories when resuming', () => {
 		expect(resumeOrder([6, 1, 3, 4, 5], [4, 2, 3, 1, 5])).toEqual([6, 4, 3, 1, 5]);
+	});
+
+	it('uses topics from rated stories to lift an unrated story with a different title', () => {
+		const related = { id: 21, title: 'Inside a query planner' };
+		const voted = { id: 26, title: 'Persistent storage engines' };
+		const items = stories.map((item) =>
+			item.id === related.id ? related : item.id === voted.id ? voted : item
+		);
+		const profile = recordVote(newProfile(), voted, 'more');
+		const labels = { 21: ['infra/db'], 26: ['infra/db'] };
+		const ranked = rankStories(ids, items, profile, [], labels);
+		expect(ranked.ids[0]).toBe(21);
+		expect(ranked.matches[21]).toBe('+topic:infra/db');
+		const corrected = rankStories(
+			ids,
+			items,
+			{ ...profile, preferences: { 'infra/db': 'lower' } },
+			[],
+			labels
+		);
+		expect(corrected.ids.indexOf(21)).toBeGreaterThan(20);
+	});
+
+	it('ignores pre-reset bookmarks as signals without deleting them', () => {
+		const bookmarks = [
+			{ ...saved, savedAt: 99 },
+			{ ...saved, id: 501, savedAt: 101 }
+		];
+		expect(activeBookmarks({ ...newProfile(), clearedAt: 100 }, bookmarks)).toEqual([bookmarks[1]]);
+		expect(bookmarks).toHaveLength(2);
 	});
 });

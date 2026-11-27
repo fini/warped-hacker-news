@@ -778,8 +778,108 @@ h2,
 	background: var(--accent);
 	color: var(--on-accent);
 }
-.recommendation-tuning summary {
+.feed-insights {
+	flex-basis: 100%;
+}
+.feed-insights summary {
 	cursor: pointer;
+}
+.feed-insights-body {
+	display: grid;
+	gap: var(--space-4);
+	margin-top: var(--space-2);
+	padding: var(--space-4);
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	background: var(--surface);
+}
+.feed-insights-body h3 {
+	margin: 0 0 var(--space-2);
+}
+.feed-insights-body p {
+	margin: var(--space-2) 0 0;
+	color: var(--muted);
+}
+.feed-insights-body .recommendation-reset {
+	justify-self: start;
+}
+.topic-editor {
+	margin-top: var(--space-3);
+}
+.topic-cloud,
+.story-topics {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-1);
+	list-style: none;
+	padding: 0;
+}
+.topic-cloud {
+	margin: var(--space-2) 0 0;
+}
+.topic-cloud :is(li, button),
+.story-topics li {
+	border: 1px solid var(--border);
+	border-radius: 1.25rem;
+	padding: var(--space-1) var(--space-2);
+	background: var(--raised);
+	color: var(--text);
+}
+.topic-cloud :is(li, button) {
+	display: inline-flex;
+	align-items: baseline;
+	gap: var(--space-1);
+}
+.topic-cloud small {
+	color: var(--muted);
+}
+.topic-cloud [data-interest='follow'] {
+	border-color: var(--accent);
+}
+.topic-cloud [data-interest='lower'] {
+	border-style: dashed;
+}
+.story-topics {
+	margin: var(--space-2) 0 0;
+	font-size: calc(0.65rem * var(--font-scale));
+}
+.story-topics li {
+	padding-block: 0.1rem;
+}
+.feed-insight-stats {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr));
+	gap: var(--space-2);
+	margin: var(--space-2) 0 0;
+}
+.feed-insight-stats dt {
+	color: var(--muted);
+}
+.feed-insight-stats dd {
+	margin: 0;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+.personalization-confirm {
+	width: min(26rem, calc(100% - 2rem));
+	margin: auto;
+	padding: var(--space-4);
+	border: 1px solid var(--border);
+	border-radius: var(--radius);
+	background: var(--surface);
+	color: var(--text);
+}
+.personalization-confirm::backdrop {
+	background: var(--dialog-backdrop);
+}
+.personalization-confirm h2 {
+	margin: 0;
+}
+.personalization-confirm form {
+	display: flex;
+	flex-wrap: wrap;
+	gap: var(--space-2);
+	justify-content: flex-end;
 }
 .recommendation-status {
 	margin: 0;

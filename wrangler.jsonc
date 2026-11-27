@@ -4,7 +4,19 @@
 	"main": ".svelte-kit/cloudflare/_worker.js",
 	"compatibility_date": "2026-11-17",
 	"workers_dev": true,
-	"vars": { "ANALYTICS_ENABLED": "false", "RECOMMENDATIONS_ENABLED": "true" },
+	"vars": {
+		"ANALYTICS_ENABLED": "false",
+		"RECOMMENDATIONS_ENABLED": "true",
+		"STORY_TOPICS_ENABLED": "true"
+	},
+	"d1_databases": [
+		{
+			"binding": "STORY_TOPICS",
+			"database_name": "warped-hacker-news-topics",
+			"database_id": "48278b5d-370c-4635-8d14-79c67e6d0c42",
+			"migrations_dir": "workers/enrichment/migrations"
+		}
+	],
 	"assets": {
 		"binding": "ASSETS",
 		"directory": ".svelte-kit/cloudflare"
