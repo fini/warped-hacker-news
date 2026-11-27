@@ -922,46 +922,27 @@ h2,
 	color: var(--accent);
 	background: transparent;
 }
-.story-topic-strip {
-	display: flex;
-	align-items: center;
-	gap: var(--space-2);
-	margin-top: var(--space-1);
-}
 .story-topics {
 	min-width: 0;
-	flex-wrap: nowrap;
-	margin: 0;
-	font-size: calc(0.68rem * var(--font-scale));
+	align-items: center;
+	gap: 0 var(--space-3);
+	margin: var(--space-1) 0 0;
+	font-size: calc(0.75rem * var(--font-scale));
 	color: var(--muted);
 }
 .story-topics li {
-	display: flex;
-	align-items: center;
 	min-width: 0;
-}
-.story-topics li + li::before {
-	content: '';
-	flex: 0 0 0.15rem;
-	height: 0.15rem;
-	margin-inline-end: var(--space-1);
-	border-radius: 50%;
-	background: currentColor;
-	opacity: 0.65;
+	max-width: 100%;
+	overflow-wrap: anywhere;
 }
 .story-topics .topic-control {
 	min-width: 0;
+	max-width: 100%;
 	font: inherit;
 	color: inherit;
 	border: 0;
 	padding: 0;
 	background: transparent;
-}
-.story-topics :is(li > span, .topic-control > span:first-child) {
-	min-width: 0;
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
 }
 .story-topics .topic-indicator:empty {
 	display: none;
@@ -969,27 +950,6 @@ h2,
 .story-topics .topic-control:hover,
 .story-topics .topic-control[data-interest='follow'] {
 	color: var(--accent);
-}
-.story-topics-toggle {
-	flex: 0 0 auto;
-	min-width: 1.5rem;
-	min-height: 1.5rem;
-	padding: 0;
-	border-radius: var(--radius);
-	background: transparent;
-	color: var(--muted);
-	font-size: calc(0.68rem * var(--font-scale));
-	font-variant-numeric: tabular-nums;
-}
-.story-topics-toggle:is(:hover, [aria-expanded='true']) {
-	color: var(--accent);
-	background: var(--raised);
-}
-.story-topics-extra {
-	flex-wrap: wrap;
-}
-.story-topics-extra[hidden] {
-	display: none;
 }
 .feed-insight-stats {
 	display: grid;

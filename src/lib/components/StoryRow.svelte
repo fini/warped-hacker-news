@@ -20,32 +20,16 @@
 		topicControl?: Snippet<[string]>;
 	} = $props();
 	let insightOpen = $state(false);
-	let topicsOpen = $state(false);
 	const movedUp = $derived((insight?.movement ?? 0) > 0);
 	const places = $derived(Math.abs(insight?.movement ?? 0));
 	const insightId = $derived(`story-insight-${item.id}`);
-	const extraTopicsId = $derived(`story-topics-${item.id}`);
 	const orderedTopics = $derived(
 		[...topics].sort((a, b) => Number(b.includes('/')) - Number(a.includes('/')))
 	);
-	const visibleTopics = $derived(
-		orderedTopics
-			.filter((topic) => !orderedTopics.some((other) => other.startsWith(`${topic}/`)))
-			.slice(0, 2)
-	);
-	const extraTopics = $derived(orderedTopics.filter((topic) => !visibleTopics.includes(topic)));
 	const source = $derived(domain(item.url));
 	const commentCount = $derived(item.descendants ?? 0);
 	const commentLabel = $derived(`${commentCount} comments on ${item.title ?? 'Untitled'}`);
 </script>
-
-{#snippet topicItem(topic: string)}
-	<li>
-		{#if topicControl}{@render topicControl(topic)}{:else}<span title={topicLabel(topic)}
-				>{topicLabel(topic)}</span
-			>{/if}
-	</li>
-{/snippet}
 
 <article class="story-row" id={`story-${item.id}`}>
 	<span class="story-rank">{String(rank).padStart(2, '0')}</span>
@@ -85,35 +69,15 @@
 				</button>
 			{/if}
 		</div>
-		{#if visibleTopics.length}
-			<div class="story-topic-strip">
-				<ul class="story-topics" aria-label="Story topics">
-					{#each visibleTopics as topic (topic)}{@render topicItem(topic)}{/each}
-				</ul>
-				{#if extraTopics.length}
-					<button
-						type="button"
-						class="story-topics-toggle"
-						aria-expanded={topicsOpen}
-						aria-controls={extraTopicsId}
-						aria-label={topicsOpen
-							? 'Hide additional topics'
-							: `Show ${extraTopics.length} more ${extraTopics.length === 1 ? 'topic' : 'topics'}`}
-						onclick={() => (topicsOpen = !topicsOpen)}
-						>{topicsOpen ? '−' : `+${extraTopics.length}`}</button
-					>
-				{/if}
-			</div>
-			{#if extraTopics.length}
-				<ul
-					id={extraTopicsId}
-					class="story-topics story-topics-extra"
-					aria-label="Additional story topics"
-					hidden={!topicsOpen}
-				>
-					{#each extraTopics as topic (topic)}{@render topicItem(topic)}{/each}
-				</ul>
-			{/if}
+		{#if orderedTopics.length}
+			<ul class="story-topics" aria-label="Story topics">
+				{#each orderedTopics as topic (topic)}
+					<li>
+						{#if topicControl}{@render topicControl(topic)}{:else}<span>{topicLabel(topic)}</span
+							>{/if}
+					</li>
+				{/each}
+			</ul>
 		{/if}
 		{#if insight}
 			{@const match = insight.match}

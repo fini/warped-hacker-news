@@ -143,8 +143,8 @@ feedback. Physical iPhone verification is pending.
   each signal. Thumb icons show manual preferences, and the list can expand.
 - Choose topics uses single-line buttons with a hollow circle for neutral and thumbs for
   follow or mute. Topic positions stay fixed while the picker is open.
-- Story rows show up to two topic labels on one line, prioritizing specific
-  tags. The extra-topic control reveals the remaining labels.
+- Story rows show all available topic labels, with specific tags first. On
+  narrow screens, the labels flow onto another line as needed.
 - The production reader and private scheduler were verified on 2026-11-27.
   The first 10 stories returned 12,199 input tokens, about $0.00051 at the
   published rate. Nine had tags. The first sample included a clear Space tag

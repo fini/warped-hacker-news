@@ -168,15 +168,24 @@ test('topic labels connect different headlines and readers can edit their topic 
 	await related.getByRole('button', { name: 'Why this story moved up' }).click();
 	await expect(related.locator('.story-insight-copy')).toContainText('The topic');
 	const storyTags = related.getByRole('list', { name: 'Story topics' });
-	await expect(storyTags.getByRole('listitem')).toHaveCount(2);
-	await expect(storyTags).toHaveCSS('flex-wrap', 'nowrap');
-	const moreTopics = related.getByRole('button', { name: 'Show 3 more topics' });
-	await moreTopics.click();
-	const extraTopics = related.getByRole('list', { name: 'Additional story topics' });
-	await expect(extraTopics.getByRole('listitem')).toHaveCount(3);
-	await expect(extraTopics).toContainText('Infrastructure');
-	await related.getByRole('button', { name: 'Hide additional topics' }).click();
-	await expect(extraTopics).toHaveCount(0);
+	await expect(storyTags.getByRole('listitem')).toHaveText([
+		'Databases',
+		'EU policy',
+		'Infrastructure',
+		'Law and policy',
+		'Society'
+	]);
+	await expect(storyTags).toHaveCSS('flex-wrap', 'wrap');
+	const labelLines = await storyTags
+		.locator('.topic-control > span:first-child')
+		.evaluateAll((labels) =>
+			labels.map((label) => {
+				const range = document.createRange();
+				range.selectNodeContents(label);
+				return range.getClientRects().length;
+			})
+		);
+	expect(labelLines).toEqual([1, 1, 1, 1, 1]);
 	await storyTags.getByRole('button', { name: 'Databases: Neutral' }).click();
 	await expect(storyTags.getByRole('button', { name: 'Databases: Following' })).toBeVisible();
 	await page.getByText('Feed insights', { exact: true }).click();
