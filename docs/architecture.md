@@ -39,6 +39,8 @@ The browser combines explicit feedback and Saved stories to rerank the first
 100 positions, reusing loaded stories and fetching missing ones in bounded
 batches. Original HN rank drives story numbering and **New stories above**.
 Display order drives append and resume, and is held steady while reading.
+A browser reload of For you applies current feedback even when a navigation
+snapshot restored the previous list first.
 Feedback and ranking preferences are stored on the device. Requests carry
 public story IDs. The [roadmap](recommendations.md) tracks later enrichment.
 

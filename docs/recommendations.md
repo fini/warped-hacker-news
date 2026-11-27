@@ -46,7 +46,8 @@ checks passed. Record production enablement separately from deployment.
   return HN order. Use HN rank for ties. Leave positions after 100 untouched.
   Resolve any newly promoted story details via existing requests of at most
   30 IDs. Commit a fresh order on explicit refresh or a user-controlled mode
-  change. Learning during a read and late metadata do not move the displayed
+  change. A browser reload also applies current feedback. Learning during a
+  read and late metadata do not move the displayed
   cards. Preserve the selected order in history snapshots, use HN item IDs for
   resume, and compute **New stories above** from upstream ranks. Stage foreground
   changes while a reader is mid-feed.

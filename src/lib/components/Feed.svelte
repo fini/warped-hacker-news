@@ -2,7 +2,7 @@
 	import { siteTitle } from '#lib/branding';
 	import { trackAnalytics } from '#lib/analytics';
 	import { navigating, page } from '$app/state';
-	import { beforeNavigate, replaceState, snapshot } from '$app/navigation';
+	import { afterNavigate, beforeNavigate, replaceState, snapshot } from '$app/navigation';
 	import { onMount, untrack, tick } from 'svelte';
 	import type { Feed, Item } from '#lib/hn';
 	import { savedStories } from '#lib/saved';
@@ -58,6 +58,8 @@
 	let mode = $state<FeedMode>('hn');
 	let restored = false;
 	let initialized = false;
+	let entryReady = $state(false);
+	let browserReload = false;
 	let tuningMessage = $state('');
 	const votes = $derived(new Map(profile?.feedback.map(({ id, vote }) => [id, vote])));
 	const savedIds = $derived(new Set($savedStories.stories.map(({ id }) => id)));
@@ -406,13 +408,25 @@
 	beforeNavigate(({ to }) => {
 		if (!to?.url.searchParams.has('launch')) savePosition();
 	});
+	afterNavigate(({ type }) => {
+		if (entryReady) return;
+		const entry = performance.getEntriesByType('navigation')[0] as
+			PerformanceNavigationTiming | undefined;
+		browserReload = type === 'enter' && entry?.type === 'reload';
+		// The router applies the saved snapshot after the navigation callback.
+		void tick().then(() => {
+			entryReady = true;
+		});
+	});
 	$effect(() => {
-		if (!active || navigating.to) return;
+		if (!active || !entryReady || navigating.to) return;
 		const launching = page.url.searchParams.get('launch') === '1';
 		untrack(() => {
 			if (!launching) {
-				if (!initialized && !restored && mode === 'personal' && !feedFailure)
-					void refresh(undefined, false, false, { initial: true });
+				if (!initialized && mode === 'personal' && !feedFailure) {
+					if (restored && browserReload) void refresh(readingPosition());
+					else if (!restored) void refresh(undefined, false, false, { initial: true });
+				}
 				initialized = true;
 				return;
 			}

@@ -108,6 +108,25 @@ test('For you is opt-in and applies feedback only on refresh; HN order is revers
 	await expect(forYou).toHaveCount(0);
 });
 
+test('browser reload applies new feedback to a restored For you feed', async ({ page }) => {
+	await feedFixtures(page, () => ranked);
+	await page.goto('/');
+	await page.getByRole('button', { name: 'For you', exact: true }).click();
+	const rows = page.locator('.story-row');
+	await expect(rows.first()).toHaveAttribute('id', 'story-1000');
+	const target = page.locator('#story-1025');
+	await target.getByRole('button', { name: 'More like this', exact: true }).click();
+	await target.getByRole('button', { name: /Save for later/ }).click();
+	await expect(rows.first()).toHaveAttribute('id', 'story-1000');
+	await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+	await page.reload();
+	await expect(rows.first()).toHaveAttribute('id', 'story-1025', { timeout: 15_000 });
+	await target.getByRole('button', { name: 'Why this story moved up' }).click();
+	await expect(target.locator('.story-insight-copy')).toContainText(
+		'Both counted toward its ranking.'
+	);
+});
+
 test('Home Screen resume keeps personalized order and identifies fresh HN arrivals', async ({
 	page
 }) => {
