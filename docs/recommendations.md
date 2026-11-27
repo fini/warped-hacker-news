@@ -136,6 +136,14 @@ feedback. Physical iPhone verification is pending.
   on promoted stories, and shared Jev pilot usage. Clearing requires confirmation
   and resets feedback and topics on the device. It leaves bookmarks in Saved
   and excludes pre-reset bookmarks from new ranking.
+- The production reader and private scheduler were verified on 2026-11-27.
+  The first 10 stories returned 12,199 input tokens, about $0.00051 at the
+  published rate. Nine had tags. The first sample included a clear Space tag
+  for DART, an abstention on the fantasy-map headline, and a broad Software
+  development tag on the bouncing-ball prediction game. This spot check is
+  descriptive and leaves taxonomy calibration open.
+  [Production reader](https://warped-hacker-news.fini-alring.workers.dev/) ·
+  [Release commit](https://github.com/fini/warped-hacker-news/commit/99ef4133)
 
 ### Jev client and secret
 
