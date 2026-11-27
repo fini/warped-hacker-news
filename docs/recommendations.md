@@ -128,7 +128,8 @@ feedback. Physical iPhone verification is pending.
   Sample the live labels against human judgments and compare relevance with
   headline-only ranking. Embedding comparison remains a separate Phase 2 test.
 - Story tags, topic choices, and the personal tag cloud cycle through follow,
-  mute, and reset to neutral. Muting ranks matching stories lower. Manual
+  mute, and reset to neutral. A mute subtracts from the score and can be
+  outweighed by other matches. An inherited parent preference counts once. Manual
   choices override learned weights for the topic. On tagged
   ranking, each candidate's own feedback is excluded from its similarity
   score and contributes a small direct adjustment. This lets labels and

@@ -207,14 +207,19 @@ export function rankStories(
 		const direct = topicScoring ? 0.15 * ((hasVote ? voteWeight : 0) + Number(hasBookmark)) : 0;
 		let topicScore = 0;
 		if (topicScoring) {
-			let strongest = 0;
-			let strongestTopic = '';
-			let count = 0;
+			let positiveTopic = '';
+			let negativeTopic = '';
+			let strongestPositive = 0;
+			let strongestNegative = 0;
+			const counted = new Set<string>();
 			const ownTopics = new Set(catalog[id] ?? profile.topicHistory?.[id] ?? []);
 			for (const topic of catalog[id] ?? []) {
 				const parent = topic.split('/')[0];
-				const preference = preferences[topic] ?? preferences[parent];
+				const preferenceKey = preferences[topic] ? topic : parent;
+				const preference = preferences[preferenceKey];
 				const learnedKey = learned.has(topic) ? topic : parent;
+				const key = preference ? preferenceKey : learnedKey;
+				if (counted.has(key)) continue;
 				const own = ownTopics.has(learnedKey) ? voteWeight + Number(!!bookmark) : 0;
 				const value = (learned.get(learnedKey) ?? 0) - own;
 				const weight = preference
@@ -223,28 +228,22 @@ export function rankStories(
 						: -5
 					: Math.max(-3, Math.min(3, value));
 				if (!weight) continue;
+				counted.add(key);
 				topicScore += weight;
-				count++;
-				if (Math.abs(weight) > Math.abs(strongest)) {
-					strongest = weight;
-					strongestTopic = topic;
+				if (weight > strongestPositive) {
+					strongestPositive = weight;
+					positiveTopic = key;
+				}
+				if (weight < strongestNegative) {
+					strongestNegative = weight;
+					negativeTopic = key;
 				}
 			}
-			topicScore /= Math.max(1, count);
-			if (
-				strongestTopic &&
-				topicScore > 0 &&
-				strongest > 0 &&
-				topicScore > bestPositive / Math.max(1, keys.size)
-			)
-				positive = `topic:${strongestTopic}`;
-			if (
-				strongestTopic &&
-				topicScore < 0 &&
-				strongest < 0 &&
-				topicScore < bestNegative / Math.max(1, keys.size)
-			)
-				negative = `topic:${strongestTopic}`;
+			topicScore /= Math.max(1, counted.size);
+			if (positiveTopic && topicScore > 0 && topicScore > bestPositive / Math.max(1, keys.size))
+				positive = `topic:${positiveTopic}`;
+			if (negativeTopic && topicScore < 0 && topicScore < bestNegative / Math.max(1, keys.size))
+				negative = `topic:${negativeTopic}`;
 		}
 		return {
 			id,

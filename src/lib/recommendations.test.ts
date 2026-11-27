@@ -83,4 +83,24 @@ describe('local ranking', () => {
 		expect(activeBookmarks({ ...newProfile(), clearedAt: 100 }, bookmarks)).toEqual([bookmarks[1]]);
 		expect(bookmarks).toHaveLength(2);
 	});
+
+	it('counts a muted parent once and lets other relevant topics outweigh it', () => {
+		const preferences = { ai: 'follow', science: 'follow' } as const;
+		const profile = { ...newProfile(), preferences };
+		const labels = { 1: ['infra'], 2: ['science'], 16: ['infra', 'ai', 'science'] };
+		const unmuted = rankStories(ids, stories, profile, [], labels);
+		const mutedProfile = { ...profile, preferences: { ...preferences, infra: 'lower' as const } };
+		const muted = rankStories(ids, stories, mutedProfile, [], labels);
+		const withSubtags = rankStories(ids, stories, mutedProfile, [], {
+			...labels,
+			16: ['infra/db', 'infra', 'infra/cloud', 'ai', 'science']
+		});
+
+		expect(muted.ids.indexOf(16)).toBeGreaterThan(unmuted.ids.indexOf(16));
+		expect(muted.ids.indexOf(16)).toBeLessThan(ids.indexOf(16));
+		expect(muted.matches[16]).toBe('+topic:ai');
+		expect(muted.matches[1]).toBe('-topic:infra');
+		expect(withSubtags).toEqual(muted);
+		expect([...muted.ids].sort((a, b) => a - b)).toEqual(ids);
+	});
 });
