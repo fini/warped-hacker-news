@@ -718,6 +718,7 @@ h2,
 }
 .save-story,
 .story-feedback,
+.story-insight-button,
 .feed-refresh {
 	display: inline-flex;
 	align-items: center;
@@ -732,6 +733,7 @@ h2,
 }
 .save-story:hover,
 .story-feedback:hover,
+.story-insight-button:hover,
 .feed-refresh:hover {
 	background: var(--raised);
 	color: var(--text);
@@ -786,34 +788,24 @@ h2,
 .recommendation-status:empty {
 	position: absolute;
 }
-.story-insight summary {
-	display: flex;
-	align-items: center;
-	justify-content: center;
-	width: 1.5rem;
-	min-height: 1.5rem;
-	border-radius: var(--radius);
-	cursor: pointer;
-	list-style: none;
+.story-content.has-insight {
+	align-self: flex-start;
 }
-.story-insight summary::-webkit-details-marker {
-	display: none;
-}
-.story-insight summary:hover {
-	background: var(--raised);
-}
-.story-insight.promoted summary {
+.story-insight-button.promoted {
 	color: var(--accent);
 }
-.story-insight[open] {
-	flex-basis: 100%;
+.story-insight-button[aria-expanded='true'] {
+	background: var(--accent);
+	color: var(--on-accent);
 }
 .story-insight-copy {
-	margin: 0;
+	margin: var(--space-2) 0 0;
 	padding: var(--space-2);
 	border-radius: var(--radius);
 	background: var(--raised);
 	color: var(--text);
+	font-size: calc(0.75rem * var(--font-scale));
+	overflow-wrap: anywhere;
 }
 .feed-feedback,
 .earlier-stories {

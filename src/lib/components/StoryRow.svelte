@@ -3,7 +3,21 @@
 	import type { Snippet } from 'svelte';
 	import Icon from './Icon.svelte';
 	import SaveStory from './SaveStory.svelte';
-	let { item, rank, feedback }: { item: Item; rank: number; feedback?: Snippet<[Item]> } = $props();
+	let {
+		item,
+		rank,
+		feedback,
+		insight
+	}: {
+		item: Item;
+		rank: number;
+		feedback?: Snippet<[Item]>;
+		insight?: { movement: number; match: string };
+	} = $props();
+	let insightOpen = $state(false);
+	const movedUp = $derived((insight?.movement ?? 0) > 0);
+	const places = $derived(Math.abs(insight?.movement ?? 0));
+	const insightId = $derived(`story-insight-${item.id}`);
 	const source = $derived(domain(item.url));
 	const commentCount = $derived(item.descendants ?? 0);
 	const commentLabel = $derived(`${commentCount} comments on ${item.title ?? 'Untitled'}`);
@@ -11,7 +25,7 @@
 
 <article class="story-row" id={`story-${item.id}`}>
 	<span class="story-rank">{String(rank).padStart(2, '0')}</span>
-	<div class="story-content">
+	<div class="story-content" class:has-insight={!!insight}>
 		<div class="story-heading">
 			<h2><a href={safeUrl(item.url) ?? `/item/${item.id}`}>{item.title ?? 'Untitled'}</a></h2>
 			{#if source}<span class="story-domain">{source} <Icon name="external" size={11} /></span>{/if}
@@ -32,7 +46,40 @@
 			{/if}
 			<SaveStory {item} />
 			{@render feedback?.(item)}
+			{#if insight}
+				<button
+					class="story-insight-button"
+					class:promoted={movedUp}
+					type="button"
+					aria-label={`Why this story moved ${movedUp ? 'up' : 'down'}`}
+					aria-controls={insightId}
+					aria-expanded={insightOpen}
+					title={insightOpen ? 'Hide explanation' : 'Why this story moved'}
+					onclick={() => (insightOpen = !insightOpen)}
+				>
+					<Icon name={movedUp ? 'bulb-lit' : 'bulb'} size={16} />
+				</button>
+			{/if}
 		</div>
+		{#if insight}
+			{@const match = insight.match}
+			<p id={insightId} class="story-insight-copy" hidden={!insightOpen}>
+				<strong
+					>Moved {movedUp ? 'up' : 'down'} {places} {places === 1 ? 'place' : 'places'}.</strong
+				>
+				{#if match === 'feedback:more'}
+					You marked this story <b>More like this</b>.
+				{:else if match === 'feedback:less'}
+					You marked this story <b>Less like this</b>.
+				{:else if match === 'bookmark:saved'}
+					You saved this story.
+				{:else}
+					{match.startsWith('host:') ? 'The domain' : 'The title word'}
+					<b>{match.replace(/^host:/, '')}</b>
+					{movedUp ? 'matched a preference.' : 'matched feedback to show fewer stories like this.'}
+				{/if}
+			</p>
+		{/if}
 	</div>
 	<a class="comment-count" href={`/item/${item.id}`} aria-label={commentLabel}
 		><strong>{commentCount}</strong><span>comments</span></a

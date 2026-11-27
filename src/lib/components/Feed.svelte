@@ -198,9 +198,9 @@
 		let nextOrder = batch.ids;
 		let nextMatches: Record<number, string> = {};
 		const saved = $savedStories.stories;
-		if (previous?.displayPrefix?.length) {
+		if (previous?.displayPrefix?.length && previous.insights !== undefined) {
 			nextOrder = resumeOrder(batch.ids, previous.displayPrefix);
-			nextMatches = previous.insights ?? {};
+			nextMatches = previous.insights;
 		} else if (settings.feedback.length || saved.length) {
 			await fill(batch.ids.slice(0, candidateLimit));
 			const ranked = rankStories(batch.ids, [...items.values()], settings, saved);
@@ -237,6 +237,15 @@
 				? 'Feedback removed. The order updates on your next refresh.'
 				: 'Feedback saved. The order updates on your next refresh.'
 		);
+	}
+
+	function storyInsight(id: number) {
+		if (mode !== 'personal' || !profile) return;
+		const hnRank = ranks.get(id) ?? 0;
+		const movement = hnRank - (displayRanks.get(id) ?? hnRank);
+		const record = matches[id];
+		if (movement && record?.startsWith(movement > 0 ? '+' : '-'))
+			return { movement, match: record.slice(1) };
 	}
 
 	async function refresh(
@@ -635,6 +644,7 @@
 				{item}
 				rank={ranks.get(item.id) ?? 0}
 				feedback={mode === 'personal' && profile ? storyFeedback : undefined}
+				insight={storyInsight(item.id)}
 			/>{:else}<div class="notice">
 				<h2>You’ve reached the quiet part.</h2>
 				<p>
@@ -669,11 +679,6 @@
 </section>
 
 {#snippet storyFeedback(item: Item)}
-	{@const hnRank = ranks.get(item.id) ?? 0}
-	{@const movement = hnRank - (displayRanks.get(item.id) ?? hnRank)}
-	{@const movedUp = movement > 0}
-	{@const record = matches[item.id]}
-	{@const match = movement && record?.startsWith(movedUp ? '+' : '-') ? record.slice(1) : ''}
 	<span
 		class="story-tuning"
 		role="group"
@@ -689,38 +694,10 @@
 				aria-pressed={votes.get(item.id) === vote}
 				disabled={!!pending}
 				onclick={() => voteOn(item, vote)}
-				><Icon name={vote === 'more' ? 'plus' : 'minus'} size={15} /></button
+				><Icon name={vote === 'more' ? 'thumb-up' : 'thumb-down'} size={16} /></button
 			>
 		{/each}
 	</span>
-	{#if match}
-		<details class="story-insight" class:promoted={movedUp}>
-			<summary
-				aria-label={`Why this story moved ${movedUp ? 'up' : 'down'}`}
-				title="Why this story moved"
-			>
-				<Icon name={movedUp ? 'bulb-lit' : 'bulb'} size={16} />
-			</summary>
-			<p class="story-insight-copy">
-				<strong
-					>Moved {movedUp ? 'up' : 'down'}
-					{Math.abs(movement)}
-					{Math.abs(movement) === 1 ? 'place' : 'places'}.</strong
-				>
-				{#if match === 'feedback:more'}
-					You marked this story <b>More like this</b>.
-				{:else if match === 'feedback:less'}
-					You marked this story <b>Less like this</b>.
-				{:else if match === 'bookmark:saved'}
-					You saved this story.
-				{:else}
-					{match.startsWith('host:') ? 'The domain' : 'The title word'}
-					<b>{match.replace(/^host:/, '')}</b>
-					{movedUp ? 'matched a preference.' : 'matched feedback to show fewer stories like this.'}
-				{/if}
-			</p>
-		</details>
-	{/if}
 {/snippet}
 
 {#if newAbove.length}

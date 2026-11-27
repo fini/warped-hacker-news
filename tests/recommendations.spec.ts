@@ -50,8 +50,26 @@ test('For you is opt-in and applies feedback only on refresh; HN order is revers
 	await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
 	await page.getByRole('button', { name: 'Refresh', exact: true }).click();
 	await expect(rows.first()).toHaveAttribute('id', 'story-1025');
-	await rows.first().getByLabel('Why this story moved up').click();
-	await expect(rows.first().getByText(/You marked this story/)).toBeVisible();
+	const bulb = rows.first().getByRole('button', { name: 'Why this story moved up' });
+	const bulbOffset = () =>
+		bulb.evaluate((button) => {
+			const box = button.getBoundingClientRect();
+			const row = button.closest('.story-row')!.getBoundingClientRect();
+			return [Math.round(box.left - row.left), Math.round(box.top - row.top)];
+		});
+	for (const theme of ['modern', 'lcars', 'matrix', 'noir', 'modern']) {
+		await page.locator('html').evaluate((root, theme) => {
+			root.dataset.theme = theme;
+		}, theme);
+		const closedOffset = await bulbOffset();
+		await expect(bulb).toHaveAttribute('aria-expanded', 'false');
+		await bulb.click();
+		await expect(bulb).toHaveAttribute('aria-expanded', 'true');
+		await expect(rows.first().getByText(/You marked this story/)).toBeVisible();
+		expect(await bulbOffset()).toEqual(closedOffset);
+		await bulb.click();
+		await expect(rows.first().getByText(/You marked this story/)).toBeHidden();
+	}
 	const related = page.locator('#story-1026');
 	await related.getByLabel('Why this story moved up').click();
 	await expect(related.getByText('databases', { exact: true })).toBeVisible();
@@ -104,7 +122,8 @@ test('Home Screen resume keeps personalized order and identifies fresh HN arriva
 					anchors: [anchor],
 					offset: 12,
 					ids: ranked,
-					displayPrefix
+					displayPrefix,
+					insights: {}
 				})
 			);
 		},
@@ -132,4 +151,38 @@ test('Home Screen resume keeps personalized order and identifies fresh HN arriva
 	await notice.click();
 	await expect(page.locator(`#story-${newId}`)).toBeInViewport();
 	await expect(notice).toBeHidden();
+});
+
+test('an older Home Screen position gets new insights without losing the anchor', async ({
+	page
+}) => {
+	const anchor = 1025;
+	await feedFixtures(page, () => ranked);
+	await page.addInitScript(
+		({ ranked, story }) => {
+			localStorage.setItem(
+				'whn-recommendations-v1',
+				JSON.stringify({ mode: 'personal', feedback: [{ ...story, vote: 'more' }] })
+			);
+			localStorage.setItem(
+				'whn-reading-position-v1',
+				JSON.stringify({
+					feed: 'top',
+					at: Date.now(),
+					anchors: [story.id],
+					offset: 12,
+					ids: ranked,
+					displayPrefix: ranked.slice(0, 100),
+					matches: { [story.id]: '+1025' }
+				})
+			);
+		},
+		{ ranked, story: story(anchor) }
+	);
+	await page.goto('/?launch=1');
+	const restored = page.locator(`#story-${anchor}`);
+	const bulb = restored.getByRole('button', { name: 'Why this story moved up' });
+	await expect(bulb).toBeInViewport();
+	await bulb.click();
+	await expect(restored.getByText(/You marked this story/)).toBeVisible();
 });
