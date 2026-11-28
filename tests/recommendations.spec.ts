@@ -159,7 +159,7 @@ test('topic labels connect different headlines and readers can edit their topic 
 	await page.goto('/');
 	await page.getByRole('button', { name: 'For you', exact: true }).click();
 	const source = page.locator('#story-1025');
-	await expect(source.getByRole('list', { name: 'Story topics' })).toContainText('Databases');
+	await expect(source.getByRole('list', { name: 'Story topics' })).toContainText('#databases');
 	await source.getByRole('button', { name: 'More like this' }).click();
 	await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
 	await page.getByRole('button', { name: 'Refresh', exact: true }).click();
@@ -169,11 +169,11 @@ test('topic labels connect different headlines and readers can edit their topic 
 	await expect(related.locator('.story-insight-copy')).toContainText('The topic');
 	const storyTags = related.getByRole('list', { name: 'Story topics' });
 	await expect(storyTags.getByRole('listitem')).toHaveText([
-		'Databases',
-		'EU policy',
-		'Infrastructure',
-		'Law and policy',
-		'Society'
+		'#databases',
+		'#eu_policy',
+		'#infrastructure',
+		'#law_and_policy',
+		'#society'
 	]);
 	await expect(storyTags).toHaveCSS('flex-wrap', 'wrap');
 	const labelLines = await storyTags

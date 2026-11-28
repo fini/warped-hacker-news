@@ -851,6 +851,7 @@
 {#snippet storyTopicControl(id: string)}
 	<TopicControl
 		{id}
+		hashtag
 		preference={profile?.preferences?.[id]}
 		disabled={!!pending}
 		onCycle={cycleTopic}

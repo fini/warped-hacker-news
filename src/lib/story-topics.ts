@@ -199,6 +199,13 @@ export function topicLabel(id: string) {
 	return topicNames[id] ?? value.charAt(0).toUpperCase() + value.slice(1);
 }
 
+export function topicHashtag(id: string) {
+	if (id === 'dev/cpp') return '#c_and_cpp';
+	return `#${topicLabel(id)
+		.toLowerCase()
+		.replace(/[\s-]+/g, '_')}`;
+}
+
 export const topicIds = new Set(
 	broadTopicIds.flatMap((id) => [
 		id,

@@ -1,10 +1,11 @@
 <script lang="ts">
-	import { topicLabel, type TopicPreference } from '#lib/story-topics';
+	import { topicHashtag, topicLabel, type TopicPreference } from '#lib/story-topics';
 	import Icon from './Icon.svelte';
 
 	let {
 		id,
 		preference,
+		hashtag = false,
 		showNeutral = false,
 		weight,
 		signalMax,
@@ -13,6 +14,7 @@
 	}: {
 		id: string;
 		preference?: TopicPreference;
+		hashtag?: boolean;
 		showNeutral?: boolean;
 		weight?: number;
 		signalMax?: number;
@@ -42,7 +44,7 @@
 	title={`${action} ${label}`}
 	onclick={() => onCycle(id)}
 >
-	<span>{label}</span>
+	<span>{hashtag ? topicHashtag(id) : label}</span>
 	{#if signalMax !== undefined}
 		<span
 			class="topic-signal-meter"

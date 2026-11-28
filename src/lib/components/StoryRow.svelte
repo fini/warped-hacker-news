@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { age, domain, safeUrl, type Item } from '#lib/hn';
-	import { topicLabel } from '#lib/story-topics';
+	import { topicHashtag, topicLabel } from '#lib/story-topics';
 	import type { Snippet } from 'svelte';
 	import Icon from './Icon.svelte';
 	import SaveStory from './SaveStory.svelte';
@@ -73,7 +73,8 @@
 			<ul class="story-topics" aria-label="Story topics">
 				{#each orderedTopics as topic (topic)}
 					<li>
-						{#if topicControl}{@render topicControl(topic)}{:else}<span>{topicLabel(topic)}</span
+						{#if topicControl}{@render topicControl(topic)}{:else}<span title={topicLabel(topic)}
+								>{topicHashtag(topic)}</span
 							>{/if}
 					</li>
 				{/each}
