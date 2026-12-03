@@ -16,7 +16,7 @@ Workers AI and Jev will receive public story inputs for shared metadata only.
 | 0. Design and decisions       | Done, 2026-11-27             | Roadmap written and initial decisions confirmed                               |
 | 1. Local controls and ranking | Verified locally, 2026-11-27 | Lint, type check, 17 unit tests, build, and 17 targeted browser checks passed |
 | 2. Shared embeddings          | Not started                  | Preview demonstrates bounded ingestion, public metadata, and outage fallback  |
-| 3. Jev labels and interests   | Ongoing tagging enabled     | 250 attempts per UTC day. Human label validation is pending.                  |
+| 3. Jev labels and interests   | Ongoing tagging enabled      | 250 attempts per UTC day. Human label validation is pending.                  |
 | 4. Rollout and portability    | Not started                  | Preview and production evidence, plus export and import checks                |
 
 Update this table with dates, status, and links to the PR, test run, and
