@@ -8,9 +8,13 @@ interface Env {
 	TYPESAFE_API_KEY?: string;
 	JEV_ENABLED?: string;
 	JEV_PILOT_STORIES?: string;
+	JEV_DAILY_STORIES?: string;
 }
 const hnBase = 'https://hacker-news.firebaseio.com/v0/';
 const minute = 60_000;
+const day = 24 * 60 * minute;
+const attemptsInBudget = `CASE WHEN ?1 = 0 THEN attempted
+  WHEN budget_day = ?2 THEN daily_attempted ELSE 0 END`;
 
 async function hn<T>(path: string): Promise<T> {
 	const response = await fetch(hnBase + path + '.json', { signal: AbortSignal.timeout(5000) });
@@ -20,13 +24,14 @@ async function hn<T>(path: string): Promise<T> {
 
 export async function ingest(env: Env) {
 	const key = env.TYPESAFE_API_KEY;
-	const limit = Number(env.JEV_PILOT_STORIES);
+	const daily = env.JEV_DAILY_STORIES !== undefined;
+	const limit = Number(env.JEV_DAILY_STORIES ?? env.JEV_PILOT_STORIES);
 	if (
 		env.JEV_ENABLED !== 'true' ||
 		!key ||
 		!Number.isSafeInteger(limit) ||
 		limit < 1 ||
-		limit > 100
+		(!daily && limit > 100)
 	)
 		return;
 	const db = env.STORY_TOPICS;
@@ -34,10 +39,10 @@ export async function ingest(env: Env) {
 	const lease = now + 4 * minute;
 	const locked = await db
 		.prepare(
-			`UPDATE topic_runs SET lease_until = ?
-  WHERE id = 1 AND lease_until <= ? AND pause_until <= ? AND attempted < ?`
+			`UPDATE topic_runs SET lease_until = ?3
+  WHERE id = 1 AND lease_until <= ?4 AND pause_until <= ?4 AND (${attemptsInBudget}) < ?5`
 		)
-		.bind(lease, now, now, limit)
+		.bind(Number(daily), Math.floor(now / day), lease, now, limit)
 		.run();
 	if (!locked.meta.changes) return;
 
@@ -45,13 +50,18 @@ export async function ingest(env: Env) {
 		const top = await hn<number[]>('topstories');
 		if (!Array.isArray(top)) return;
 		const ids = [...new Set(top.filter((id) => Number.isSafeInteger(id) && id > 0))].slice(0, 100);
+		const candidates = JSON.stringify(ids);
 		const [completed, retrying] = await db.batch<{ story_id: number }>([
 			db
-				.prepare('SELECT story_id FROM story_topics WHERE vocabulary = ? AND updated_at >= ?')
-				.bind(topicVersion, now - 7 * 24 * 60 * minute),
+				.prepare(
+					'SELECT story_id FROM story_topics WHERE story_id IN (SELECT value FROM json_each(?)) AND vocabulary = ?'
+				)
+				.bind(candidates, topicVersion),
 			db
-				.prepare('SELECT story_id FROM topic_attempts WHERE retry_after > ? OR attempts >= 3')
-				.bind(now)
+				.prepare(
+					'SELECT story_id FROM topic_attempts WHERE story_id IN (SELECT value FROM json_each(?)) AND (retry_after > ? OR attempts >= 3)'
+				)
+				.bind(candidates, now)
 		]);
 		const skip = new Set([...completed.results, ...retrying.results].map((row) => row.story_id));
 		const selected = ids.filter((id) => !skip.has(id)).slice(0, 5);
@@ -80,12 +90,15 @@ export async function ingest(env: Env) {
 			)
 				continue;
 			const state = { title: item.title.slice(0, 300), hostname: domain(item.url).slice(0, 253) };
+			const reservedAt = Date.now();
 			const reserved = await db
 				.prepare(
-					`UPDATE topic_runs SET attempted = attempted + 1
-    WHERE id = 1 AND lease_until = ? AND lease_until > ? AND attempted < ?`
+					`UPDATE topic_runs SET attempted = attempted + 1,
+      daily_attempted = CASE WHEN budget_day = ?2 THEN daily_attempted + 1 ELSE 1 END,
+      budget_day = ?2
+    WHERE id = 1 AND lease_until = ?3 AND lease_until > ?4 AND (${attemptsInBudget}) < ?5`
 				)
-				.bind(lease, Date.now(), limit)
+				.bind(Number(daily), Math.floor(reservedAt / day), lease, reservedAt, limit)
 				.run();
 			if (!reserved.meta.changes) break;
 

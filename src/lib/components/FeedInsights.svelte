@@ -162,7 +162,7 @@
 		</section>
 		{#if pilot}
 			<details>
-				<summary>Jev pilot</summary>
+				<summary>Jev usage</summary>
 				<dl class="feed-insight-stats">
 					<div>
 						<dt>Model</dt>

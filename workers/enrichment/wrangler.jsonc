@@ -5,7 +5,7 @@
 	"compatibility_date": "2026-11-27",
 	"workers_dev": false,
 	"preview_urls": false,
-	"vars": { "JEV_ENABLED": "true", "JEV_PILOT_STORIES": "100" },
+	"vars": { "JEV_ENABLED": "true", "JEV_DAILY_STORIES": "250" },
 	"triggers": { "crons": ["* * * * *"] },
 	"observability": {
 		"enabled": true,

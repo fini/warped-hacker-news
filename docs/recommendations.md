@@ -16,7 +16,7 @@ Workers AI and Jev will receive public story inputs for shared metadata only.
 | 0. Design and decisions       | Done, 2026-11-27             | Roadmap written and initial decisions confirmed                               |
 | 1. Local controls and ranking | Verified locally, 2026-11-27 | Lint, type check, 17 unit tests, build, and 17 targeted browser checks passed |
 | 2. Shared embeddings          | Not started                  | Preview demonstrates bounded ingestion, public metadata, and outage fallback  |
-| 3. Jev labels and interests   | Pilot complete               | 100 classified, 87 tagged. Human label validation is pending.                 |
+| 3. Jev labels and interests   | Ongoing tagging enabled     | 250 attempts per UTC day. Human label validation is pending.                  |
 | 4. Rollout and portability    | Not started                  | Preview and production evidence, plus export and import checks                |
 
 Update this table with dates, status, and links to the PR, test run, and
@@ -157,6 +157,12 @@ feedback. Physical iPhone verification is pending.
 - The full pilot classified 100 stories and assigned tags to 87. Jev reported
   119,033 input tokens, about $0.0050 at the published rate. The 100-attempt
   limit ended the pilot without changing the live tag catalog.
+- On 2026-12-03, the owner approved ongoing tagging at 250 attempts per UTC
+  day. `JEV_DAILY_STORIES` sets that limit on the enrichment Worker. Each
+  attempted story uses one slot, including retries. The scheduler checks the
+  current Top 100, skips stories already classified with the current vocabulary,
+  and preserves cumulative usage across days. The production enrichment Worker
+  runs version `fc19b87c-1a8e-4070-8da4-cdb470711738`.
 
 ### Jev client and secret
 
