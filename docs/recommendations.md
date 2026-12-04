@@ -146,6 +146,10 @@ feedback. Physical iPhone verification is pending.
 - Story rows show all available topics as lowercase hashtags, with underscores
   between words and specific tags first. On narrow screens, the tags flow onto
   another line as needed.
+- The second vocabulary adds GPUs, AI inference, Formal verification, and Data
+  centers as subtags. The scheduler prioritizes unclassified Top 100 stories
+  and revisits entries with older labels under the same daily budget. The reader
+  serves older labels until they are refreshed.
 - The production reader and private scheduler were verified on 2026-11-27.
   The first 10 stories returned 12,199 input tokens, about $0.00051 at the
   published rate. Nine had tags. The first sample included a clear Space tag

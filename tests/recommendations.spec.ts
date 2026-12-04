@@ -129,8 +129,8 @@ test('topic labels connect different headlines and readers can edit their topic 
 				mode: 'hn',
 				feedback: [],
 				preferences: {
-					ai: 'follow',
-					dev: 'follow',
+					gamedev: 'follow',
+					science: 'follow',
 					data: 'follow',
 					security: 'follow',
 					business: 'follow',
@@ -144,6 +144,8 @@ test('topic labels connect different headlines and readers can edit their topic 
 			json: {
 				stories: {
 					1020: ['infra', 'infra/db', 'policy', 'policy/eu', 'society'],
+					1021: ['hardware', 'hardware/gpu', 'dev', 'dev/verification'],
+					1022: ['ai', 'ai/inference', 'infra', 'infra/datacenters'],
 					1025: ['infra', 'infra/db']
 				},
 				pilot: {
@@ -160,6 +162,18 @@ test('topic labels connect different headlines and readers can edit their topic 
 	await page.getByRole('button', { name: 'For you', exact: true }).click();
 	const source = page.locator('#story-1025');
 	await expect(source.getByRole('list', { name: 'Story topics' })).toContainText('#databases');
+	await expect(page.locator('#story-1021').getByRole('listitem')).toHaveText([
+		'#gpu',
+		'#formal_verification',
+		'#hardware',
+		'#software_development'
+	]);
+	await expect(page.locator('#story-1022').getByRole('listitem')).toHaveText([
+		'#ai_inference',
+		'#data_centers',
+		'#ai_and_machine_learning',
+		'#infrastructure'
+	]);
 	await source.getByRole('button', { name: 'More like this' }).click();
 	await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
 	await page.getByRole('button', { name: 'Refresh', exact: true }).click();
@@ -201,9 +215,14 @@ test('topic labels connect different headlines and readers can edit their topic 
 	await cloudTag.click();
 	await expect(cloud.getByRole('button', { name: 'Databases: Muted' })).toBeVisible();
 	await expect(storyTags.getByRole('button', { name: 'Databases: Muted' })).toBeVisible();
-	await expect(page.getByText('2 / 100', { exact: true })).toBeVisible();
+	await expect(page.getByText('4 / 100', { exact: true })).toBeVisible();
 	await page.getByText('Choose topics', { exact: true }).click();
 	const picker = page.getByRole('group', { name: 'Choose topics' });
+	const gpu = picker.getByRole('button', { name: 'GPUs: Neutral' });
+	await gpu.click();
+	await picker.getByRole('button', { name: 'GPUs: Following' }).click();
+	await expect(picker.getByRole('button', { name: 'GPUs: Muted' })).toBeVisible();
+	await picker.getByRole('button', { name: 'GPUs: Muted' }).click();
 	const pickerButtons = picker.getByRole('button');
 	const pickerLayout = () =>
 		pickerButtons.evaluateAll((buttons) =>

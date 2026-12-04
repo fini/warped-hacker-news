@@ -1,4 +1,4 @@
-export const topicVersion = 1;
+export const topicVersion = 2;
 export const taxonomy: Record<string, { d: string; sub: Record<string, string> }> = {
 	dev: {
 		d: 'software development and programming',
@@ -10,6 +10,8 @@ export const taxonomy: Record<string, { d: string; sub: Record<string, string> }
 			cpp: 'C or C++',
 			functional: 'functional programming languages like Haskell, OCaml, Elixir or Lisp',
 			compilers: 'compilers, interpreters or programming language design',
+			verification:
+				'formal verification, proof assistants, model checking or machine-checked proofs',
 			web: 'web frontend development, CSS or browsers',
 			mobile: 'iOS or Android app development',
 			devtools: 'editors, IDEs, terminals or other developer tools',
@@ -25,6 +27,8 @@ export const taxonomy: Record<string, { d: string; sub: Record<string, string> }
 			coding: 'AI tools for writing code',
 			research: 'machine learning research papers or new model architectures',
 			local: 'running AI models locally on your own hardware',
+			inference:
+				'running or serving trained AI models, especially inference speed, memory or efficiency',
 			media: 'AI generation of images, video, music or voice',
 			safety: 'AI safety, alignment or risks',
 			industry: 'AI companies, funding or business deals'
@@ -35,6 +39,8 @@ export const taxonomy: Record<string, { d: string; sub: Record<string, string> }
 		sub: {
 			db: 'databases like Postgres, SQLite or data storage engines',
 			cloud: 'cloud platforms like AWS, GCP or Cloudflare',
+			datacenters:
+				'physical data centers, including their construction, cooling, power or permitting',
 			selfhost: 'self-hosting services on your own servers',
 			devops: 'CI/CD, containers, Kubernetes or deployment',
 			networking: 'networking, DNS, protocols or the internet backbone',
@@ -63,9 +69,10 @@ export const taxonomy: Record<string, { d: string; sub: Record<string, string> }
 		}
 	},
 	hardware: {
-		d: 'computer hardware and electronics',
+		d: 'computer hardware and electronics, including software when specialized hardware or GPU acceleration is central to the headline',
 		sub: {
 			chips: 'CPUs, GPUs or semiconductor manufacturing',
+			gpu: 'graphics processors, GPU memory, graphics cards or software whose GPU acceleration is central to the headline. A company name or incidental GPU mention is insufficient',
 			diy: 'DIY electronics, microcontrollers or maker projects',
 			retro: 'retro or vintage computers',
 			devices: 'phones, laptops or consumer gadgets',
@@ -171,11 +178,14 @@ const topicNames: Record<string, string> = {
 	'dev/devtools': 'Developer tools',
 	'dev/oss': 'Open source',
 	'dev/web': 'Web development',
+	'dev/verification': 'Formal verification',
 	'ai/llm': 'Language models',
 	'ai/local': 'Local AI',
+	'ai/inference': 'AI inference',
 	'ai/coding': 'AI coding tools',
 	'ai/safety': 'AI safety',
 	'infra/db': 'Databases',
+	'infra/datacenters': 'Data centers',
 	'infra/selfhost': 'Self-hosting',
 	'infra/os': 'Operating systems',
 	'infra/devops': 'DevOps',
@@ -185,6 +195,7 @@ const topicNames: Record<string, string> = {
 	'data/stats': 'Statistics',
 	'security/vuln': 'Vulnerabilities',
 	'hardware/diy': 'DIY electronics',
+	'hardware/gpu': 'GPUs',
 	'gamedev/retro': 'Retro games',
 	'science/bio': 'Biology and health',
 	'business/bigtech': 'Big Tech',
@@ -201,6 +212,7 @@ export function topicLabel(id: string) {
 
 export function topicHashtag(id: string) {
 	if (id === 'dev/cpp') return '#c_and_cpp';
+	if (id === 'hardware/gpu') return '#gpu';
 	return `#${topicLabel(id)
 		.toLowerCase()
 		.replace(/[\s-]+/g, '_')}`;

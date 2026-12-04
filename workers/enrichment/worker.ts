@@ -51,20 +51,25 @@ export async function ingest(env: Env) {
 		if (!Array.isArray(top)) return;
 		const ids = [...new Set(top.filter((id) => Number.isSafeInteger(id) && id > 0))].slice(0, 100);
 		const candidates = JSON.stringify(ids);
-		const [completed, retrying] = await db.batch<{ story_id: number }>([
+		const [classified, retrying] = await db.batch<{ story_id: number; vocabulary?: number }>([
 			db
 				.prepare(
-					'SELECT story_id FROM story_topics WHERE story_id IN (SELECT value FROM json_each(?)) AND vocabulary = ?'
+					'SELECT story_id, vocabulary FROM story_topics WHERE story_id IN (SELECT value FROM json_each(?))'
 				)
-				.bind(candidates, topicVersion),
+				.bind(candidates),
 			db
 				.prepare(
 					'SELECT story_id FROM topic_attempts WHERE story_id IN (SELECT value FROM json_each(?)) AND (retry_after > ? OR attempts >= 3)'
 				)
 				.bind(candidates, now)
 		]);
-		const skip = new Set([...completed.results, ...retrying.results].map((row) => row.story_id));
-		const selected = ids.filter((id) => !skip.has(id)).slice(0, 5);
+		const versions = new Map(classified.results.map((row) => [row.story_id, row.vocabulary]));
+		const retryLater = new Set(retrying.results.map((row) => row.story_id));
+		const eligible = ids.filter((id) => !retryLater.has(id) && versions.get(id) !== topicVersion);
+		const selected = [
+			...eligible.filter((id) => !versions.has(id)),
+			...eligible.filter((id) => versions.has(id))
+		].slice(0, 5);
 		const stories = await Promise.allSettled(
 			selected.map((id) =>
 				hn<{

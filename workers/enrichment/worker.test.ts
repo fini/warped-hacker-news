@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, it, vi } from 'vitest';
 import { getPlatformProxy } from 'wrangler';
-import { broadTopicIds, jevModel } from '../../src/lib/story-topics';
+import { broadTopicIds, jevModel, topicVersion } from '../../src/lib/story-topics';
 import { ingest } from './worker';
 
 it('resumes after the pilot, enforces a UTC-day budget, and reuses previous labels', async () => {
@@ -51,7 +51,10 @@ it('resumes after the pilot, enforces a UTC-day budget, and reuses previous labe
 			.prepare('UPDATE topic_runs SET attempted = 100, labeled = 100, input_tokens = 119033')
 			.run();
 		await db
-			.prepare("INSERT INTO story_topics VALUES (1, 'Previously labeled', '', 1, '[]', 'other', 0)")
+			.prepare(
+				"INSERT INTO story_topics VALUES (1, 'Current labels', '', ?, '[]', 'other', 0), (2, 'Older labels', '', ?, '[\"dev\"]', 'other', 0)"
+			)
+			.bind(topicVersion, topicVersion - 1)
 			.run();
 
 		vi.stubGlobal('fetch', fixtureFetch);
@@ -63,10 +66,16 @@ it('resumes after the pilot, enforces a UTC-day budget, and reuses previous labe
 		await Promise.all([ingest(ongoing), ingest(ongoing)]);
 		await ingest(ongoing);
 		expect(label).toHaveBeenCalledTimes(2);
+		expect(
+			await db.prepare('SELECT vocabulary FROM story_topics WHERE story_id = 2').first('vocabulary')
+		).toBe(topicVersion - 1);
 
 		vi.setSystemTime(new Date('2026-12-04T00:01:00Z'));
 		await ingest(ongoing);
 		expect(label).toHaveBeenCalledTimes(3);
+		expect(
+			await db.prepare('SELECT vocabulary FROM story_topics WHERE story_id = 2').first('vocabulary')
+		).toBe(topicVersion);
 		expect(
 			await db
 				.prepare('SELECT attempted, labeled, input_tokens, daily_attempted FROM topic_runs')

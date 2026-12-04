@@ -13,7 +13,7 @@ export const GET: import('./$types').RequestHandler = async ({ url }) => {
 	const db = env.STORY_TOPICS;
 	if (!STORY_TOPICS_ENABLED || !db) return json({ unavailable: true }, { status: 503 });
 	const cacheUrl = new URL(url.pathname, url.origin);
-	cacheUrl.searchParams.set('catalog', '2');
+	cacheUrl.searchParams.set('catalog', '3');
 	const key = new Request(cacheUrl);
 	const cache = (globalThis.caches as (CacheStorage & { default?: Cache }) | undefined)?.default;
 	try {
@@ -27,7 +27,7 @@ export const GET: import('./$types').RequestHandler = async ({ url }) => {
 		const [labels, stats] = await Promise.all([
 			db
 				.prepare(
-					'SELECT story_id, topics FROM story_topics WHERE vocabulary = ? ORDER BY updated_at DESC LIMIT 1000'
+					'SELECT story_id, topics FROM story_topics WHERE vocabulary BETWEEN 1 AND ? ORDER BY updated_at DESC LIMIT 1000'
 				)
 				.bind(topicVersion)
 				.all<{ story_id: number; topics: string }>(),
