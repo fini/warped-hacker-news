@@ -69,6 +69,8 @@
 	let topicRequest: Promise<StoryTopics> | undefined;
 	let topicsLoadedAt = 0;
 	let mode = $state<FeedMode>('hn');
+	let personalizationPanel = $state<'customize' | 'insights'>();
+	const panelId = $props.id();
 	let restored = false;
 	let appliedEpoch = 0;
 	let initialized = false;
@@ -461,6 +463,7 @@
 				}
 			}
 			mode = settings ? nextMode : 'hn';
+			if (mode === 'hn') personalizationPanel = undefined;
 			appliedEpoch = settings?.clearedAt ?? 0;
 			newAbove = arrivals;
 			stories = next?.items ?? batch.items;
@@ -756,23 +759,59 @@
 				>
 			</div>
 			{#if profile && mode === 'personal'}
-				<FeedTopics
-					weights={topicWeights}
-					preferences={profile.preferences ?? {}}
-					{availableTopics}
-					busy={!!pending}
-					onTopicCycle={cycleTopic}
-					onClear={resetPersonalization}
-				/>
-				<FeedInsights
-					{coverage}
-					{statistics}
-					feedback={profile.feedback.length}
-					{bookmarks}
-					{promotionVotes}
-					pilot={catalog?.pilot}
-					{topicStatus}
-				/>
+				<div class="recommendation-actions" role="group" aria-label="Personalization">
+					<button
+						id={`${panelId}-customize-button`}
+						class="recommendation-customize"
+						type="button"
+						aria-expanded={personalizationPanel === 'customize'}
+						aria-controls={`${panelId}-customize`}
+						onclick={() =>
+							(personalizationPanel =
+								personalizationPanel === 'customize' ? undefined : 'customize')}
+						><Icon name="sliders" size={16} /> Customize</button
+					>
+					<button
+						id={`${panelId}-insights-button`}
+						type="button"
+						aria-expanded={personalizationPanel === 'insights'}
+						aria-controls={`${panelId}-insights`}
+						onclick={() =>
+							(personalizationPanel = personalizationPanel === 'insights' ? undefined : 'insights')}
+						>Insights</button
+					>
+				</div>
+				<section
+					id={`${panelId}-customize`}
+					class="recommendation-panel feed-topics-panel"
+					aria-labelledby={`${panelId}-customize-button`}
+					hidden={personalizationPanel !== 'customize'}
+				>
+					{#if personalizationPanel === 'customize'}<FeedTopics
+							weights={topicWeights}
+							preferences={profile.preferences ?? {}}
+							{availableTopics}
+							busy={!!pending}
+							onTopicCycle={cycleTopic}
+							onClear={resetPersonalization}
+						/>{/if}
+				</section>
+				<section
+					id={`${panelId}-insights`}
+					class="recommendation-panel"
+					aria-labelledby={`${panelId}-insights-button`}
+					hidden={personalizationPanel !== 'insights'}
+				>
+					{#if personalizationPanel === 'insights'}<FeedInsights
+							{coverage}
+							{statistics}
+							feedback={profile.feedback.length}
+							{bookmarks}
+							{promotionVotes}
+							pilot={catalog?.pilot}
+							{topicStatus}
+						/>{/if}
+				</section>
 			{/if}
 			<p class="recommendation-status" role="status">{tuningMessage}</p>
 		</div>

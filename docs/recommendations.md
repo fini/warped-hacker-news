@@ -1,7 +1,7 @@
 # Warped HN recommendation roadmap
 
 **Status on 2026-11-27:** Phase 1 is live on Top as an opt-in. Phase 3 adds
-shared Jev tags and Feed insights. The initial 100-attempt pilot is complete.
+shared Jev tags and feed insights. The initial 100-attempt pilot is complete.
 Baseline revision: `8dd01a2`.
 
 Personalized sorting will be an opt-in mode on Top. It can move stories within
@@ -26,7 +26,7 @@ checks passed. Record production enablement separately from deployment.
 
 ## Phase 1 — Local controls and ranking
 
-- Add **HN order / For you** to Top and put reset under **Customize your topics**.
+- Add **HN order / For you** to Top and put reset under **Customize**.
   Use `RECOMMENDATIONS_ENABLED` to control availability.
   HN order is the default for readers. Other feeds and legacy paged links
   retain HN order. Add local **More like this**
@@ -134,11 +134,11 @@ feedback. Physical iPhone verification is pending.
   ranking, each candidate's own feedback is excluded from its similarity
   score and contributes a small direct adjustment. This lets labels and
   headings from prior feedback surface stories the user hasn't rated yet.
-- **Customize your topics** opens beside the feed-order controls and contains
+- **Customize** opens beside **Insights** near the feed-order controls and contains
   topic choices, learned signals, and the personalization reset. Clearing
   requires confirmation and resets feedback and topics on the device. It leaves
   bookmarks in Saved and excludes pre-reset bookmarks from new ranking.
-- **Feed insights** shows coverage, rank movements, votes on promoted stories,
+- **Insights** shows coverage, rank movements, votes on promoted stories,
   and shared Jev usage.
 - The topic panel shows six signals by default, sorted by the magnitude of
   their learned scores. A signed meter shows the direction and strength of
