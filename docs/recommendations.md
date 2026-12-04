@@ -26,7 +26,7 @@ checks passed. Record production enablement separately from deployment.
 
 ## Phase 1 — Local controls and ranking
 
-- Add **HN order / For you** to Top and put reset under **Feed insights**.
+- Add **HN order / For you** to Top and put reset under **Customize your topics**.
   Use `RECOMMENDATIONS_ENABLED` to control availability.
   HN order is the default for readers. Other feeds and legacy paged links
   retain HN order. Add local **More like this**
@@ -134,10 +134,12 @@ feedback. Physical iPhone verification is pending.
   ranking, each candidate's own feedback is excluded from its similarity
   score and contributes a small direct adjustment. This lets labels and
   headings from prior feedback surface stories the user hasn't rated yet.
-- Feed insights shows the editable tag cloud, coverage, rank movements, votes
-  on promoted stories, and shared Jev pilot usage. Clearing requires confirmation
-  and resets feedback and topics on the device. It leaves bookmarks in Saved
-  and excludes pre-reset bookmarks from new ranking.
+- **Customize your topics** opens beside the feed-order controls and contains
+  topic choices, learned signals, and the personalization reset. Clearing
+  requires confirmation and resets feedback and topics on the device. It leaves
+  bookmarks in Saved and excludes pre-reset bookmarks from new ranking.
+- **Feed insights** shows coverage, rank movements, votes on promoted stories,
+  and shared Jev usage.
 - The topic panel shows six signals by default, sorted by the magnitude of
   their learned scores. A signed meter shows the direction and strength of
   each signal. Thumb icons show manual preferences, and the list can expand.

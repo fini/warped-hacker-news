@@ -96,7 +96,7 @@ test('For you is opt-in and applies feedback only on refresh; HN order is revers
 	await page.getByRole('button', { name: 'Refresh', exact: true }).click();
 	await expect(page.getByText('Couldn’t refresh the feed. Try again.')).toBeVisible();
 	await expect(rows).toHaveCount(60);
-	await page.getByText('Feed insights', { exact: true }).click();
+	await page.getByRole('button', { name: 'Customize your topics' }).click();
 	await page.getByRole('button', { name: 'Clear personalization', exact: true }).click();
 	const confirm = page.getByRole('dialog', { name: 'Clear personalization?' });
 	await confirm.getByRole('button', { name: 'Cancel' }).click();
@@ -202,7 +202,12 @@ test('topic labels connect different headlines and readers can edit their topic 
 	expect(labelLines).toEqual([1, 1, 1, 1, 1]);
 	await storyTags.getByRole('button', { name: 'Databases: Neutral' }).click();
 	await expect(storyTags.getByRole('button', { name: 'Databases: Following' })).toBeVisible();
-	await page.getByText('Feed insights', { exact: true }).click();
+	const customize = page.getByRole('button', { name: 'Customize your topics' });
+	await expect(customize).toHaveAttribute('aria-expanded', 'false');
+	await customize.focus();
+	await customize.press('Enter');
+	await expect(customize).toHaveAttribute('aria-expanded', 'true');
+	await expect(page.getByRole('heading', { name: 'Ranking activity' })).toBeHidden();
 	const cloud = page.getByRole('list', { name: 'Your topic signals' });
 	const cloudTag = cloud.getByRole('button', { name: 'Databases: Following' });
 	await expect(cloud.getByRole('button').first()).toHaveAccessibleName('Databases: Following');
@@ -215,8 +220,6 @@ test('topic labels connect different headlines and readers can edit their topic 
 	await cloudTag.click();
 	await expect(cloud.getByRole('button', { name: 'Databases: Muted' })).toBeVisible();
 	await expect(storyTags.getByRole('button', { name: 'Databases: Muted' })).toBeVisible();
-	await expect(page.getByText('4 / 100', { exact: true })).toBeVisible();
-	await page.getByText('Choose topics', { exact: true }).click();
 	const picker = page.getByRole('group', { name: 'Choose topics' });
 	const gpu = picker.getByRole('button', { name: 'GPUs: Neutral' });
 	await gpu.click();
@@ -248,6 +251,11 @@ test('topic labels connect different headlines and readers can edit their topic 
 	await expect(picker.getByRole('button', { name: 'Databases: Neutral' })).toBeVisible();
 	await expect(cloud.getByRole('button', { name: 'Databases: Neutral' })).toBeVisible();
 	await expect(storyTags.getByRole('button', { name: 'Databases: Neutral' })).toBeVisible();
+	await customize.click();
+	await expect(picker).toBeHidden();
+	await page.getByText('Feed insights', { exact: true }).click();
+	await expect(page.getByText('4 / 100', { exact: true })).toBeVisible();
+	await expect(picker).toBeHidden();
 });
 
 test('browser reload applies new feedback to a restored For you feed', async ({ page }) => {

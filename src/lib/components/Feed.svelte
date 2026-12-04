@@ -31,6 +31,7 @@
 	} from '#lib/reading-position';
 	import StoryRow from './StoryRow.svelte';
 	import FeedInsights from './FeedInsights.svelte';
+	import FeedTopics from './FeedTopics.svelte';
 	import TopicControl from './TopicControl.svelte';
 	import Icon from './Icon.svelte';
 
@@ -755,20 +756,22 @@
 				>
 			</div>
 			{#if profile && mode === 'personal'}
-				<FeedInsights
+				<FeedTopics
 					weights={topicWeights}
 					preferences={profile.preferences ?? {}}
 					{availableTopics}
+					busy={!!pending}
+					onTopicCycle={cycleTopic}
+					onClear={resetPersonalization}
+				/>
+				<FeedInsights
 					{coverage}
 					{statistics}
 					feedback={profile.feedback.length}
 					{bookmarks}
 					{promotionVotes}
 					pilot={catalog?.pilot}
-					busy={!!pending}
 					{topicStatus}
-					onTopicCycle={cycleTopic}
-					onClear={resetPersonalization}
 				/>
 			{/if}
 			<p class="recommendation-status" role="status">{tuningMessage}</p>

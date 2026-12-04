@@ -15,6 +15,7 @@
 			| 'monitor'
 			| 'layout'
 			| 'panels'
+			| 'sliders'
 			| 'terminal'
 			| 'check'
 			| 'city'
@@ -49,6 +50,7 @@
 		monitor: 'M3 4h18v13H3zM8 21h8M12 17v4',
 		layout: 'M4 4h16v16H4zM4 9h16M8 13h8M8 16h5',
 		panels: 'M9 4H6a3 3 0 0 0-3 3v10a3 3 0 0 0 3 3h3M12 4h9M12 9h9M12 14h9M12 20h9',
+		sliders: 'M4 6h4m4 0h8M4 12h8m4 0h4M4 18h3m4 0h9M8 4v4m8 2v4m-5 2v4',
 		terminal: 'M3 4h18v16H3zM7 9l3 3-3 3M13 15h4',
 		arrow: 'M4 12h16m-6-6 6 6-6 6',
 		external: 'M14 4h6v6M20 4 10 14M10 4H4v16h16v-6',
